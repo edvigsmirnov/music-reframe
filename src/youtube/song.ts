@@ -1,0 +1,55 @@
+import { findPart, list, need, part, picture, runsText, text } from "./answer.ts";
+import type { Entry, Like, Named, Song } from "./types.ts";
+
+const LIKES: Record<string, Like> = { LIKE: "like", DISLIKE: "dislike", INDIFFERENT: "none" };
+
+/** "3:45" or "1:02:03" in seconds. */
+export function readSeconds(clock: string | null): number | null {
+  if (!clock || !/^\d+(:\d\d)+$/.test(clock)) return null;
+  return clock.split(":").reduce((total, digits) => total * 60 + Number(digits), 0);
+}
+
+const pageId = (run: unknown) => text(run, "navigationEndpoint", "browseEndpoint", "browseId");
+
+/** The artists of a line such as "A, B & C • 1M views": names stand between separators, up to the first dot. */
+export function readArtists(runs: unknown[]): Named[] {
+  const end = runs.findIndex((run) => text(run, "text")?.trim() === "•");
+  return (end < 0 ? runs : runs.slice(0, end))
+    .filter((_, index) => index % 2 === 0)
+    .map((run) => ({ id: pageId(run), name: text(run, "text") ?? "" }))
+    .filter(({ name }) => name !== "");
+}
+
+function readAlbum(columns: unknown[][]): Named | null {
+  const run = columns.flat().find((each) => pageId(each)?.startsWith("MPRE"));
+  return run ? { id: pageId(run), name: text(run, "text") ?? "" } : null;
+}
+
+/** A row of a playlist. `position` names rows for which YouTube gives no id of their own. */
+export function readEntry(item: unknown, position: number): Entry {
+  const row = need(part(item, "musicResponsiveListItemRenderer"), "a song row");
+  const columns = list(row, "flexColumns").map((column) =>
+    list(column, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"),
+  );
+  const title = need(text(columns[0]?.[0], "text"), "the title of a song");
+  const givenEntryId = text(row, "playlistItemData", "playlistSetVideoId");
+  const givenVideoId =
+    text(row, "playlistItemData", "videoId") ??
+    text(columns[0]?.[0], "navigationEndpoint", "watchEndpoint", "videoId") ??
+    text(findPart(part(row, "overlay"), "watchEndpoint"), "videoId");
+  const entryId = givenEntryId ?? `${givenVideoId}#${position}`;
+  const isGreyedOut = text(row, "musicItemRendererDisplayPolicy") === "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT";
+  const clock = runsText(part(row, "fixedColumns", 0, "musicResponsiveListItemFixedColumnRenderer", "text"));
+  const song: Song = {
+    // A deleted video leaves a row without a video id; it stays visible and can be removed.
+    videoId: givenVideoId ?? `missing-${entryId}`,
+    title,
+    artists: readArtists(columns[1] ?? []),
+    album: readAlbum(columns),
+    seconds: readSeconds(clock),
+    cover: picture(part(row, "thumbnail")),
+    like: LIKES[text(findPart(part(row, "menu"), "likeButtonRenderer"), "likeStatus") ?? ""] ?? "none",
+    isAvailable: givenVideoId !== null && !isGreyedOut,
+  };
+  return { entryId, song };
+}

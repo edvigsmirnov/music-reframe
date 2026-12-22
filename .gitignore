@@ -1,0 +1,5 @@
+# Task state of the hey-lets-work skill
+.claude/tasks/
+
+node_modules/
+dist/

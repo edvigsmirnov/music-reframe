@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { signal } from "@preact/signals";
+import { Albums } from "../../src/library/albums.ts";
+import type { PlaylistState } from "../../src/library/playlists.ts";
+import { YouTubeMusic } from "../../src/library/youtube-music.ts";
+import { ListView } from "../../src/state/list-view.ts";
+import type { Entry } from "../../src/youtube/types.ts";
+import { entry } from "../made-songs.ts";
+import { MemoryStore } from "../memory-store.ts";
+import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+
+function open(ids: string[]) {
+  const stateOf = (entries: Entry[]): PlaylistState => ({
+    playlist: { id: "PL", title: "", isOwn: true, privacy: null, description: "", songCount: null, entries },
+    isComplete: true,
+    problem: null,
+  });
+  const content = signal(stateOf(ids.map((id) => entry(id))));
+  const albums = new Albums(new YouTubeMusic(new PretendYouTube()), new MemoryStore(), "account");
+  const view = new ListView({ kind: "playlist", id: "PL" }, content, albums);
+  const arrive = (more: string[]) => {
+    content.value = stateOf([...ids, ...more].map((id) => entry(id)));
+  };
+  return { view, arrive };
+}
+
+const idsOf = (rows: { entry: Entry }[]) => rows.map(({ entry: { entryId } }) => entryId);
+
+test("the filter keeps the matching songs with their numbers in the list", () => {
+  const { view } = open(["red", "blue", "dark red"]);
+  view.filter.value = " RED ";
+  assert.deepEqual(
+    view.rows.value.map(({ entry: { entryId }, number }) => [entryId, number]),
+    [
+      ["red", 1],
+      ["dark red", 3],
+    ],
+  );
+});
+
+test("a kept arrangement takes in new songs and leaves out later changes of filter and order", () => {
+  const { view, arrive } = open(["c", "a"]);
+  view.sortBy("title");
+  const rows = view.keepArrangement();
+  view.filter.value = "c";
+  view.sortBy("title");
+  arrive(["b"]);
+  assert.deepEqual(idsOf(rows()), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(view.rows.value), ["c"]);
+});
+
+test("a selection extends from the last chosen row, in both directions", () => {
+  const { view } = open(["a", "b", "c", "d"]);
+  view.select(2);
+  view.select(3, { extend: true });
+  assert.deepEqual(view.selected.value, new Set(["c", "d"]));
+  view.select(1, { extend: true });
+  assert.deepEqual(view.selected.value, new Set(["b", "c"]));
+});
+
+test("a toggled row joins the selection and leaves it again", () => {
+  const { view } = open(["a", "b", "c"]);
+  view.select(0);
+  view.select(2, { toggle: true });
+  assert.deepEqual(view.selected.value, new Set(["a", "c"]));
+  view.select(0, { toggle: true });
+  assert.deepEqual(view.selected.value, new Set(["c"]));
+});
+
+const moves: [from: number | null, offset: number, to: number][] = [
+  [null, 1, 0],
+  [1, 1, 2],
+  [2, 1, 2],
+  [0, -1, 0],
+];
+for (const [from, offset, to] of moves) {
+  test(`the mark moves by ${offset} from ${from === null ? "nowhere" : `row ${from}`} to row ${to}`, () => {
+    const { view } = open(["a", "b", "c"]);
+    if (from !== null) view.select(from);
+    view.moveFocus(offset, false);
+    assert.equal(view.focusedIndex(), to);
+  });
+}

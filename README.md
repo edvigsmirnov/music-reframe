@@ -1,0 +1,50 @@
+# Music ReFrame
+
+A Chrome extension that shows a compact interface over [YouTube Music](https://music.youtube.com). The songs, the
+account and the player stay YouTube's own: the extension draws the lists and the controls, and YouTube's player plays
+the music, with its video and its ads.
+
+It is not made by YouTube or Google.
+
+## What it does
+
+- Playlists, the open list, the queue and the player controls are on screen together.
+- A playlist opens from a copy stored in the browser, and the extension then checks YouTube Music for changes.
+- A list can be sorted and filtered, and it plays in the order on screen. Sorting changes only the view, not the playlist.
+- Playlists can be filtered, ordered and pinned to the top.
+- The borders between the columns can be dragged, and the text size can be changed.
+- "Normal page" shows YouTube Music's own page while the music keeps playing. Search, artists, albums, likes and changes
+  to playlists are found there.
+
+## Install
+
+The extension is not in the Chrome Web Store. It needs Chrome 120 or later, and Node.js 26 to build it.
+
+1. In this folder, run `npm install` and then `npm run build`. The extension is then in the folder `dist`.
+2. Open `chrome://extensions` in Chrome and turn on "Developer mode".
+3. Choose "Load unpacked" and select the folder `dist`.
+4. Open <https://music.youtube.com> and sign in there if you want to see your own playlists.
+
+After a later build, press the reload button of Music ReFrame on `chrome://extensions` and reload YouTube Music.
+
+## Use
+
+Double-click a song to play the list from there. Press `?` for the keyboard shortcuts.
+
+When the interface cannot start, YouTube Music's own page shows with a message. To open that page every time, choose
+"Show the normal page" in the settings.
+
+## Data
+
+The extension keeps its settings and a copy of your playlists in this browser, separately for each account. It loads
+lists from YouTube Music and cover pictures from Google's servers, as the page itself does, and sends nothing anywhere
+else. Removing the extension deletes what it stored.
+
+## Development
+
+- `npm run watch` builds again after each change.
+- `npm run check` runs the type check, the linter and the tests.
+
+## License
+
+[MIT](LICENSE)

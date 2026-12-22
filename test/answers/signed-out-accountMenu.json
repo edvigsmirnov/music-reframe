@@ -1,0 +1,173 @@
+{
+ "actions": [
+  {
+   "openPopupAction": {
+    "popup": {
+     "multiPageMenuRenderer": {
+      "sections": [
+       {
+        "multiPageMenuSectionRenderer": {
+         "items": [
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "UNLIMITED"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text152"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "id153",
+              "canonicalBaseUrl": "text154"
+             }
+            }
+           }
+          },
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "SETTINGS"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text155"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "applicationSettingsEndpoint": {
+              "hack": true
+             }
+            }
+           }
+          },
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "PRIVACY_INFO"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text156"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "urlEndpoint": {
+              "url": "https://example.invalid/picture"
+             }
+            }
+           }
+          },
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "OPEN_IN_NEW"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text157"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "urlEndpoint": {
+              "url": "https://example.invalid/picture",
+              "target": "TARGET_NEW_WINDOW"
+             }
+            }
+           }
+          },
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "HELP"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text158"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "signalServiceEndpoint": {
+              "signal": "text159",
+              "actions": [
+               {
+                "signalAction": {
+                 "signal": "text160"
+                }
+               }
+              ]
+             }
+            }
+           }
+          },
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "FEEDBACK"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text161"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "signalServiceEndpoint": {
+              "signal": "text159",
+              "actions": [
+               {
+                "sendFeedbackAction": {
+                 "bucket": "text162"
+                }
+               }
+              ]
+             }
+            }
+           }
+          },
+          {
+           "compactLinkRenderer": {
+            "icon": {
+             "iconType": "FEEDBACK"
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text163"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "urlEndpoint": {
+              "url": "https://example.invalid/picture",
+              "target": "TARGET_NEW_WINDOW"
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "style": "MULTI_PAGE_MENU_STYLE_TYPE_ACCOUNT"
+     }
+    },
+    "popupType": "text164",
+    "reusePopup": true
+   }
+  }
+ ]
+}

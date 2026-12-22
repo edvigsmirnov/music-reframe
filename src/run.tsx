@@ -1,0 +1,56 @@
+import { render } from "preact";
+import { browserHistory } from "./browser-history.ts";
+import type { PageLink } from "./page-link.ts";
+import { placeVideo, type Screen } from "./screen.ts";
+import { type App, createApp } from "./state/app.ts";
+import { pressKey } from "./state/keys.ts";
+import type { Settings } from "./state/settings.ts";
+import type { RecordStore } from "./storage/storage.ts";
+import { texts } from "./texts/en.ts";
+import { AppView } from "./views/app.tsx";
+
+type Parts = { screen: Screen; settings: Settings; store: RecordStore; connect: () => Promise<PageLink> };
+
+/** Shows our screen or the normal page, as the user chose, and leads from one to the other. */
+export async function run({ screen, settings, store, connect }: Parts): Promise<App | null> {
+  let app: App | null = null;
+
+  /** Our screen is made at the first visit; the normal page alone costs nothing. */
+  const showOurs = async () => {
+    screen.show(true);
+    if (app) return app.lists.start(null);
+    try {
+      const link = await connect();
+      app = await createApp({ link, store, settings, history: browserHistory, placeVideo, showNormalPage });
+      render(<AppView app={app} />, screen.root);
+    } catch (error) {
+      // The normal page always works, whatever is wrong with ours.
+      screen.show(false);
+      screen.sayOnPage(texts.startFailed);
+      console.error("Music ReFrame could not start:", error);
+    }
+  };
+  const showNormalPage = () => {
+    screen.show(false);
+    screen.offerWayBack(texts.backToOurs, texts.backToOursHint, showOurs);
+  };
+
+  // These listeners stand before those of the page, and keep from it what belongs to our screen.
+  addEventListener("popstate", (event) => {
+    if (!screen.isShown) return;
+    event.stopImmediatePropagation();
+    app?.lists.followHistory();
+  });
+  for (const name of ["keydown", "keypress", "keyup"] as const) {
+    const listen = (event: KeyboardEvent) => {
+      if (!screen.isShown) return;
+      event.stopImmediatePropagation();
+      if (app && name === "keydown") pressKey(event, app, screen.shadow.activeElement);
+    };
+    addEventListener(name, listen, true);
+  }
+
+  if (settings.startPage.value === "normal") showNormalPage();
+  else await showOurs();
+  return app;
+}

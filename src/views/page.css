@@ -1,0 +1,49 @@
+/* In the page itself, while our screen shows. The page keeps running; only its player stays drawn, for the video tile. */
+html.music-reframe-shown {
+  overflow: hidden !important;
+}
+.music-reframe-shown
+  :is(
+    ytmusic-app > :not(ytmusic-app-layout),
+    ytmusic-app-layout > :not(#player-page, ytmusic-player-page),
+    ytmusic-player-page .side-panel,
+    ytmusic-player-page #side-panel,
+    ytmusic-popup-container
+  ) {
+  display: none !important;
+}
+.music-reframe-shown ytmusic-app {
+  visibility: hidden !important;
+}
+
+/* Every part around YouTube's player gives up what would hold the player back: its own layer, movement and clipping. */
+.music-reframe-shown.music-reframe-video
+  :is(ytmusic-app, ytmusic-app-layout, ytmusic-player-page, #main-panel, .content) {
+  display: block !important;
+  transform: none !important;
+  contain: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+  will-change: auto !important;
+  z-index: auto !important;
+}
+
+/* A fixed box is a layer of its own, which would keep the player below our screen. */
+.music-reframe-shown.music-reframe-video ytmusic-player-page {
+  position: static !important;
+}
+
+/* YouTube's own player with its video, ads and buttons, at the place our screen keeps free for it. */
+.music-reframe-shown.music-reframe-video ytmusic-player {
+  position: fixed !important;
+  left: var(--music-reframe-video-left) !important;
+  top: var(--music-reframe-video-top) !important;
+  width: var(--music-reframe-video-width) !important;
+  height: var(--music-reframe-video-height) !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  visibility: visible !important;
+  z-index: 2 !important;
+}
