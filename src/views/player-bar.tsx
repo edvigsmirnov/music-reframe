@@ -5,6 +5,7 @@ import { texts } from "../texts/en.ts";
 import type { Song } from "../youtube/types.ts";
 import { Cover, Cut, IconButton } from "./common.tsx";
 import { Icon } from "./icon.tsx";
+import { AlbumLink, ArtistLinks, CutLinks, namesOf } from "./links.tsx";
 
 export function PlayerBar() {
   const { player } = useApp();
@@ -22,17 +23,22 @@ export function PlayerBar() {
 
 function PlayingSong({ song }: { song: Song }) {
   const { player } = useApp();
-  const facts = [song.artists.map(({ name }) => name).join(", "), song.album?.name].filter(Boolean).join(" · ");
+  const facts = [namesOf(song.artists), song.album?.name].filter(Boolean).join(" · ");
   const { isAd } = player.state.value;
   return (
     <>
       <Cover address={song.cover} />
       <div class="names">
         <Cut text={isAd ? texts.ad : song.title} />
-        <Cut
-          text={player.hasFailed.value ? texts.songNotStarted : isAd ? texts.afterAd(song.title) : facts}
-          kind="artist"
-        />
+        {player.hasFailed.value || isAd ? (
+          <Cut text={isAd ? texts.afterAd(song.title) : texts.songNotStarted} kind="artist" />
+        ) : (
+          <CutLinks title={facts} kind="artist">
+            <ArtistLinks artists={song.artists} />
+            {song.album && " · "}
+            {song.album && <AlbumLink album={song.album} />}
+          </CutLinks>
+        )}
       </div>
     </>
   );

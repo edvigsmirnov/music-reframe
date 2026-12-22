@@ -1,5 +1,5 @@
-import { untracked, useComputed, useSignal, useSignalEffect } from "@preact/signals";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { untracked, useComputed, useSignalEffect } from "@preact/signals";
+import { useRef } from "preact/hooks";
 import { clock } from "../../rules/clock.ts";
 import type { NumberedEntry } from "../../rules/sorting.ts";
 import { useApp } from "../../state/app.ts";
@@ -7,53 +7,35 @@ import type { ListView } from "../../state/list-view.ts";
 import { texts } from "../../texts/en.ts";
 import { Cover, Cut } from "../common.tsx";
 import { Icon } from "../icon.tsx";
+import { AlbumLink, ArtistLinks, CutLinks, isOnControl, namesOf } from "../links.tsx";
+import { useMenus } from "../menus.ts";
+import { readRange, useVisibleRows } from "../visible-rows.ts";
 
-/** Rows built above and below the visible ones, so a scroll step shows no gap. */
-const ROWS_AROUND = 8;
 /** Years are asked for once scrolling rests, not for every row that flies by. */
 const YEARS_WAIT_MS = 150;
-
-const artistNames = ({ entry }: NumberedEntry) => entry.song.artists.map(({ name }) => name).join(", ");
 
 /** The songs of a list. Only the rows in view are built. */
 export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
   const { albums, playView } = useApp();
+  const { openSongMenu } = useMenus();
   const box = useRef<HTMLDivElement>(null);
+  const space = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
-  const rowHeight = useSignal(0);
-  const boxHeight = useSignal(0);
-  const scrollTop = useSignal(0);
-
-  // Everything is measured in rows, so the first row stays the first one when the text size changes.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const height = sizer.current?.getBoundingClientRect().height ?? 0;
-      if (!box.current || !height) return;
-      boxHeight.value = box.current.clientHeight;
-      if (height === rowHeight.value) return;
-      rowHeight.value = height;
-      sizer.current?.parentElement?.style.setProperty("height", `${view.rows.value.length * height}px`);
-      box.current.scrollTop = view.topRow * height;
-      scrollTop.value = box.current.scrollTop;
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    for (const element of [box.current, sizer.current]) if (element) observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  // As text, so scrolling inside a row draws nothing again.
-  const range = useComputed(() => {
-    if (!rowHeight.value) return "0 0";
-    const first = Math.floor(scrollTop.value / rowHeight.value);
-    const last = Math.ceil((scrollTop.value + boxHeight.value) / rowHeight.value);
-    return `${Math.max(0, first - ROWS_AROUND)} ${last + ROWS_AROUND}`;
+  const { rowHeight, range } = useVisibleRows({
+    box,
+    space,
+    sizer,
+    count: () => view.rows.value.length,
+    // The place is kept in rows, so the first row stays the first one when the text size changes.
+    onRowHeight: (height) => {
+      if (box.current) box.current.scrollTop = view.topRow * height;
+    },
   });
-  const [begin = 0, end = 0] = range.value.split(" ").map(Number);
+  const [begin, end] = readRange(range.value);
   const built = view.rows.value.slice(begin, end);
 
   useSignalEffect(() => {
-    const [from, to] = range.value.split(" ").map(Number);
+    const [from, to] = readRange(range.value);
     const ids = view.rows.value.slice(from, to).map(({ entry }) => entry.song.album?.id);
     const wait = setTimeout(() => albums.need(ids.filter((id) => typeof id === "string")), YEARS_WAIT_MS);
     return () => clearTimeout(wait);
@@ -88,18 +70,22 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
       aria-rowcount={view.rows.value.length}
       aria-activedescendant={view.focusedId.value === null ? undefined : `row-${view.focusedId.value}`}
       onScroll={(event) => {
-        scrollTop.value = event.currentTarget.scrollTop;
-        if (rowHeight.value) view.topRow = scrollTop.value / rowHeight.value;
+        if (rowHeight.value) view.topRow = event.currentTarget.scrollTop / rowHeight.value;
       }}
       onClick={(event) =>
         view.select(indexAt(event), { extend: event.shiftKey, toggle: event.ctrlKey || event.metaKey })
       }
       onDblClick={(event) => {
-        const isOnButton = (event.target as Element).closest("button");
-        if (!isOnButton && indexAt(event) >= 0) playView(view, indexAt(event));
+        if (!isOnControl(event) && indexAt(event) >= 0) playView(view, indexAt(event));
+      }}
+      onContextMenu={(event) => {
+        // Read at once: the event names no row any more when the menu is used.
+        const index = indexAt(event);
+        const song = view.rows.value[index]?.entry.song;
+        if (song) openSongMenu(event, song, () => playView(view, index));
       }}
     >
-      <div class="rows-space" style={{ height: `${view.rows.value.length * rowHeight.value}px` }}>
+      <div class="rows-space" ref={space} style={{ height: `${view.rows.value.length * rowHeight.value}px` }}>
         <div class="row-sizer" ref={sizer} />
         {built.map((row, offset) => (
           <Row
@@ -130,7 +116,11 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
     isFocused && "focused",
     !song.isAvailable && "not-available",
   ];
-  const artist = <Cut text={artistNames(row)} kind="artist" />;
+  const artist = (
+    <CutLinks title={namesOf(song.artists)} kind="artist">
+      <ArtistLinks artists={song.artists} />
+    </CutLinks>
+  );
   return (
     <div
       id={`row-${entryId}`}
@@ -170,7 +160,9 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
         )}
       </span>
       {!isLarge && artist}
-      <Cut text={song.album?.name ?? ""} kind="album" />
+      <CutLinks title={song.album?.name ?? ""} kind="album">
+        {song.album && <AlbumLink album={song.album} />}
+      </CutLinks>
       <Year albumId={song.album?.id ?? null} />
       <span class="heart">
         {song.like === "like" && (
@@ -186,5 +178,5 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
 
 function Year({ albumId }: { albumId: string | null }) {
   const { albums } = useApp();
-  return <span class="year">{albumId && albums.facts(albumId).value?.year}</span>;
+  return <span class="year">{albumId && albums.album(albumId).value.album?.year}</span>;
 }

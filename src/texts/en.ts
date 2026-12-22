@@ -1,3 +1,4 @@
+import type { LibrarySection, SongSection } from "../rules/places.ts";
 import type { PlaylistOrder } from "../rules/playlist-order.ts";
 import type { SortColumn } from "../rules/sorting.ts";
 
@@ -24,20 +25,89 @@ const columns: Record<SortColumn, string> = {
   time: "Time",
 };
 
+const kinds = { playlist: "Playlist", album: "Album", artist: "Artist", search: "Search", library: "Library" };
+
+const librarySections: Record<LibrarySection, string> = {
+  songs: "Songs",
+  albums: "Albums",
+  artists: "Artists",
+  followed: "Followed",
+  history: "History",
+};
+
+const emptyLibrary: Record<LibrarySection, string> = {
+  songs: "There are no songs in your library.",
+  albums: "There are no albums in your library.",
+  artists: "There are no artists in your library.",
+  followed: "You follow no artists.",
+  history: "You have not listened to anything yet.",
+};
+
 export const texts = {
   startFailed: "Music ReFrame could not start, so this is YouTube Music's own page.",
   brand: "Music ReFrame",
   smallerText: "Smaller text",
   largerText: "Larger text",
   textSize: (percent: number) => `Text size ${percent}%`,
+  search: "Search your library and YouTube Music",
+  suggestions: "Suggestions",
+  searchSource: (typed: string) => `Search: ${typed}`,
+  searchKinds: { song: "Songs", artist: "Artists", album: "Albums", video: "Videos", playlist: "Playlists" },
+  bestResult: "Best result",
+  yourPlaylists: "Your playlists",
+  yourSongs: "Your songs",
+  songsElsewhere: "Songs on YouTube Music",
+  playlistsElsewhere: "Playlists on YouTube Music",
+  inPlaylists: (titles: string[]) => `In ${titles.join(", ")}`,
+  allOf: (count: number) => `All ${count.toLocaleString("en")}`,
+  firstOf: (shown: number, count: number) => `First ${shown.toLocaleString("en")} of ${count.toLocaleString("en")}`,
+  moreResults: "More",
+  nothingFound: (typed: string) => `Nothing found for “${typed}”. Check the spelling or try fewer words.`,
+
+  kinds,
+  rightColumn: "Details and queue",
   queue: "Queue",
   queueFacts: (count: number, seconds: number, from: string | null) =>
     [` · ${count.toLocaleString("en")} next, ${duration(seconds)}`, from && `from ${from}`].filter(Boolean).join(" · "),
   queueEmpty: "Nothing plays yet. Double-click a song to play it.",
   queueEnd: "Nothing comes next.",
   queueMore: (count: number) => `and ${songs(count)} more`,
+  nextIs: "Next: ",
+  nothingNext: "nothing comes next",
+  foldQueue: "Fold the queue",
+  unfoldQueue: "Unfold the queue",
+
+  details: "Details",
+  backOnRight: "Back on this side (Backspace)",
+  closeDetails: "Close, and show the queue alone",
+  alsoInList: "also open as the list",
+  openAsList: "Open as the list",
+  openBeside: "Open on the right, beside the list",
+  openNamed: (kind: "artist" | "album", name: string) => `${kinds[kind]}: ${name}`,
+  menuOf: (kind: keyof typeof kinds) => `${kinds[kind]} menu`,
+  detailChanged: "YouTube Music changed something and this cannot be read. Playback goes on.",
+  detailUnreachable: "This cannot be read from YouTube Music at the moment.",
+  inOpenPlaylist: "In the open playlist",
+  otherVersion: "other version",
+  otherVersionHint: "The open playlist has another version of this song",
+  songsHere: (count: number, total: number) => `${count} of ${total} here`,
+  topSongs: "Top songs",
+  allSongs: "All songs",
+  releases: "Releases",
+  similarArtists: "Similar artists",
+  all: "All",
+  videos: "Videos",
+  videosOf: (name: string) => `Videos of ${name}`,
+  foldAll: "Fold all",
+  unfoldAll: "Unfold all",
+  foldNamed: (title: string) => `Hide the songs of ${title}`,
+  unfoldNamed: (title: string) => `Show the songs of ${title}`,
+  changeOrder: "Change the order",
+  newestFirst: "Newest ↓",
+  oldestFirst: "Oldest ↑",
 
   play: "Play",
+  playNamed: (title: string) => `Play ${title}`,
   playFromHere: "Play from here",
   playing: "Playing",
   pauseKey: "Pause (Space)",
@@ -76,6 +146,13 @@ export const texts = {
   signOut: "Sign out",
 
   library: "Library",
+  librarySections,
+  emptyLibrary,
+  /** Names a list of the library where the queue says what it plays. */
+  librarySources: { songs: "Library", history: "History" } satisfies Record<SongSection, string>,
+  places: (kind: "album" | "artist", count: number) =>
+    `${count.toLocaleString("en")} ${plurals.select(count) === "one" ? kind : `${kind}s`}`,
+  historyOrder: "Last played first",
   filter: "Filter",
   filterPlaylists: "Filter playlists",
   filterSongs: "Filter this list",
@@ -90,9 +167,8 @@ export const texts = {
 
   back: "Previous list (Alt+Left)",
   forward: "Next list (Alt+Right)",
-  playlistMenu: "Playlist menu",
   songs,
-  songsRead: (count: number) => `${songs(count)} read so far`,
+  readSoFar: (counted: string) => `${counted} read so far`,
   duration,
   likedNote: "Songs enter and leave through likes",
   readOnly: "Read-only",
@@ -112,11 +188,14 @@ export const texts = {
     togglePlaying: "Play or pause",
     next: "Next song",
     previous: "Previous song",
-    move: "Move in the list",
+    move: "Move in the list, or along the rows on the right",
     extend: "Select several songs",
     selectAll: "Select all songs",
     play: "Play from the marked song",
     travel: "Previous and next list",
+    backOnRight: "Back on the right side",
+    search: "Search",
+    queue: "Go to the queue",
     close: "Leave a text field, or clear the selection",
     showKeys: "Show these keys",
   },
@@ -124,6 +203,7 @@ export const texts = {
   loading: "Loading",
   noMatch: (typed: string) => `Nothing here matches “${typed}”.`,
   emptyPlaylist: "This playlist is empty.",
+  noSongs: "There are no songs here.",
   chooseList: "Choose a playlist on the left.",
   listChanged: "YouTube Music changed something and this list cannot be read. Playback goes on.",
   listUnreachable: "This list cannot be read from YouTube Music at the moment.",

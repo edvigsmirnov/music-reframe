@@ -1,14 +1,19 @@
 import { computed, type ReadonlySignal, signal } from "@preact/signals";
-import type { Albums } from "../library/albums.ts";
+import type { AlbumState, Albums } from "../library/albums.ts";
 import type { PlaylistState } from "../library/playlists.ts";
+import type { SongList } from "../library/song-lists.ts";
 import { matches, songText } from "../rules/matching.ts";
-import type { Place } from "../rules/places.ts";
+import type { SongPlace } from "../rules/places.ts";
 import { type NumberedEntry, nextSort, type Sort, type SortColumn, sortEntries } from "../rules/sorting.ts";
 import type { Entry } from "../youtube/types.ts";
 
-/** One opened list with everything the user set in it, kept for the way back. */
+/** An album that cannot be read counts too, so a sorting does not wait for it for ever. */
+const isAnswered = ({ album, problem }: AlbumState) => album !== null || problem !== null;
+
+/** One opened list of songs with everything the user set in it, kept for the way back. */
 export class ListView {
-  readonly place: Place;
+  readonly place: SongPlace;
+  readonly list: SongList;
   readonly content: ReadonlySignal<PlaylistState>;
   readonly filter = signal("");
   /** The chosen sorting; it takes effect once the years it needs are known. */
@@ -27,8 +32,10 @@ export class ListView {
   #albumIds: ReadonlySignal<string[]>;
   #entries: ReadonlySignal<Entry[]>;
 
-  constructor(place: Place, content: ReadonlySignal<PlaylistState>, albums: Albums) {
+  constructor(place: SongPlace, list: SongList, albums: Albums) {
+    const { content } = list;
     this.place = place;
+    this.list = list;
     this.content = content;
     this.#albums = albums;
     this.#entries = computed(() => content.value.playlist?.entries ?? []);
@@ -38,7 +45,7 @@ export class ListView {
     this.yearProgress = computed(() => {
       if (this.sort.value?.column !== "year") return null;
       const total = this.#albumIds.value.length;
-      const known = this.#albumIds.value.filter((id) => albums.facts(id).value).length;
+      const known = this.#albumIds.value.filter((id) => isAnswered(albums.album(id).value)).length;
       return known < total ? { known, total } : null;
     });
     this.totalSeconds = computed(() => this.#entries.value.reduce((sum, { song }) => sum + (song.seconds ?? 0), 0));
@@ -60,7 +67,7 @@ export class ListView {
     const numbered = this.#entries.value.map((entry, index) => ({ entry, number: index + 1 }));
     const found = typed.trim() ? numbered.filter(({ entry }) => matches(typed, songText(entry.song))) : numbered;
     // Read without following them: a track order that arrives later must not move rows under the pointer.
-    return sort ? sortEntries(found, sort, (id) => this.#albums.facts(id).peek()) : found;
+    return sort ? sortEntries(found, sort, (id) => this.#albums.album(id).peek().album) : found;
   }
 
   sortBy(column: SortColumn) {

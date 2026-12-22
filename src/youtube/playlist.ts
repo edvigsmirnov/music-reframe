@@ -1,9 +1,21 @@
-import { list, need, nextToken, part, readCount, runsText, text } from "./answer.ts";
+import {
+  list,
+  need,
+  nextToken,
+  pageSections,
+  part,
+  picture,
+  readCount,
+  runsText,
+  showsMessage,
+  text,
+} from "./answer.ts";
 import { readEntry } from "./song.ts";
 import type { Entry, Page, Privacy } from "./types.ts";
 
 export type PlaylistStart = {
   title: string;
+  cover: string | null;
   /** Only the user's own playlists can be edited. */
   isOwn: boolean;
   privacy: Privacy | null;
@@ -28,6 +40,7 @@ export function readPlaylist(answer: unknown): PlaylistStart {
   const about = part(head, "description", "musicDescriptionShelfRenderer", "description");
   return {
     title: need(runsText(part(head, "title")), "the title of a playlist"),
+    cover: picture(part(head, "thumbnail")),
     isOwn: editable !== undefined,
     privacy: privacy && PRIVACIES.includes(privacy) ? (privacy as Privacy) : null,
     description: runsText(about) ?? "",
@@ -51,18 +64,44 @@ function readFirstSongs(answer: unknown): Page<Entry> {
   return readSongs(items, nextToken(shelf, items), 0);
 }
 
-const showsMessage = (section: unknown) =>
-  part(section, "itemSectionRenderer", "contents", 0, "messageRenderer") !== undefined;
-
-/** A following part; `position` is the number of songs before it. */
+/** A following part of a playlist or of the library's songs; `position` is the number of songs before it. */
 export function readMoreSongs(answer: unknown, position: number): Page<Entry> {
+  const libraryShelf = part(answer, "continuationContents", "musicShelfContinuation");
+  if (libraryShelf) {
+    const items = list(libraryShelf, "contents");
+    return readSongs(items, nextToken(libraryShelf, items), position);
+  }
   const actions = list(answer, "onResponseReceivedActions");
   const added = actions.map((action) => part(action, "appendContinuationItemsAction")).find(Boolean);
   const items = list(need(added, "the next songs of a playlist"), "continuationItems");
   return readSongs(items, nextToken(undefined, items), position);
 }
 
+/**
+ * The songs of the library or of the history. Neither has a head: the name and the number of songs are left empty. The
+ * history has a shelf for each day, the last one first.
+ */
+export function readLibrarySongs(answer: unknown): PlaylistStart {
+  const sections = pageSections(answer, "a list of the library");
+  const shelves = sections.map((section) => part(section, "musicShelfRenderer")).filter(Boolean);
+  if (!shelves.length && !sections.some(showsMessage)) need(null, "the songs of the library");
+  const items = shelves.flatMap((shelf) => list(shelf, "contents"));
+  return {
+    title: "",
+    cover: null,
+    isOwn: false,
+    privacy: null,
+    description: "",
+    songCount: null,
+    songs: readSongs(items, nextToken(shelves.at(-1), items), 0),
+  };
+}
+
 function readSongs(items: unknown[], next: string | null, position: number): Page<Entry> {
-  const rows = items.filter((item) => part(item, "continuationItemRenderer") === undefined);
+  const rows = items.filter((item) => part(item, "continuationItemRenderer") === undefined && !shufflesList(item));
   return { items: rows.map((row, index) => readEntry(row, position + index)), next };
 }
+
+/** The library's songs start with a row that plays all of them in a random order. */
+const shufflesList = (item: unknown) =>
+  part(item, "musicResponsiveListItemRenderer", "navigationEndpoint", "watchPlaylistEndpoint") !== undefined;

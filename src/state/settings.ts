@@ -14,6 +14,13 @@ type SettingValues = {
   /** Widths in pixels; null is the usual one, which follows the window and the text size. */
   sidebarWidthPx: number | null;
   rightWidthPx: number | null;
+  /** Height in pixels of the unfolded queue below the details; null is the usual one. */
+  queueHeightPx: number | null;
+  /** Whether the queue stays unfolded when details stand above it. */
+  isQueueUnfolded: boolean;
+  /** Whether the releases of an artist show their songs. */
+  areReleasesUnfolded: boolean;
+  areNewestReleasesFirst: boolean;
   playlistOrder: PlaylistOrder;
   pinnedPlaylists: string[];
   /** When each playlist was last opened, in milliseconds. */
@@ -27,6 +34,10 @@ const DEFAULTS: SettingValues = {
   largeRowLists: [],
   sidebarWidthPx: null,
   rightWidthPx: null,
+  queueHeightPx: null,
+  isQueueUnfolded: false,
+  areReleasesUnfolded: false,
+  areNewestReleasesFirst: true,
   playlistOrder: "youtube",
   pinnedPlaylists: ["LM"],
   playlistOpenedAt: {},

@@ -5,7 +5,7 @@ import { Player } from "../../src/player/player.ts";
 import type { Song } from "../../src/youtube/types.ts";
 import { PretendYouTube } from "../pretend/pretend-youtube.ts";
 
-const SOURCE = { title: "Night drive", playlistId: "PLdemo0" };
+const SOURCE = { title: "Night drive", place: { kind: "playlist", id: "PLdemo0" } } as const;
 
 async function setUp() {
   const youtube = new PretendYouTube();

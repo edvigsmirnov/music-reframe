@@ -11,6 +11,9 @@ export const SHORTCUTS: [keys: string, meaning: string][] = [
   ["Ctrl + A", texts.keys.selectAll],
   ["Enter", texts.keys.play],
   ["Alt + ← →", texts.keys.travel],
+  ["Backspace", texts.keys.backOnRight],
+  ["/ or Ctrl + K", texts.keys.search],
+  ["Q", texts.keys.queue],
   ["Esc", texts.keys.close],
   ["?", texts.keys.showKeys],
 ];
@@ -19,16 +22,17 @@ const actions: Record<string, (app: App) => void> = {
   " ": ({ player }) => player.togglePlaying(),
   "Shift+ArrowRight": ({ player }) => player.next(),
   "Shift+ArrowLeft": ({ player }) => player.previous(),
-  ArrowDown: ({ lists }) => lists.view.value?.moveFocus(1, false),
-  ArrowUp: ({ lists }) => lists.view.value?.moveFocus(-1, false),
-  "Shift+ArrowDown": ({ lists }) => lists.view.value?.moveFocus(1, true),
-  "Shift+ArrowUp": ({ lists }) => lists.view.value?.moveFocus(-1, true),
-  "Ctrl+a": ({ lists }) => lists.view.value?.selectAll(),
+  ArrowDown: ({ lists }) => lists.songView.value?.moveFocus(1, false),
+  ArrowUp: ({ lists }) => lists.songView.value?.moveFocus(-1, false),
+  "Shift+ArrowDown": ({ lists }) => lists.songView.value?.moveFocus(1, true),
+  "Shift+ArrowUp": ({ lists }) => lists.songView.value?.moveFocus(-1, true),
+  "Ctrl+a": ({ lists }) => lists.songView.value?.selectAll(),
   Enter: ({ lists, playView }) => {
-    const view = lists.view.value;
+    const view = lists.songView.value;
     if (view && view.focusedIndex() >= 0) playView(view, view.focusedIndex());
   },
-  Escape: ({ lists }) => lists.view.value?.clearSelection(),
+  Escape: ({ lists }) => lists.songView.value?.clearSelection(),
+  Backspace: ({ right }) => right.back(),
   "?": ({ dialog }) => {
     dialog.value = "keys";
   },
@@ -41,21 +45,80 @@ export function keyName({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEve
   return [...held.filter(Boolean), isSign ? key.toLowerCase() : key].join("+");
 }
 
-/** Does what a pressed key stands for. `focused` is the element with the focus inside our screen. */
-export function pressKey(event: KeyboardEvent, app: App, focused: Element | null) {
+/** Keys that move the focus to a part of the screen. */
+const goals: Record<string, (app: App, screen: ParentNode) => void> = {
+  "/": focusSearch,
+  "Ctrl+k": focusSearch,
+  q: ({ settings, right }, screen) => {
+    right.isShown.value = true;
+    settings.isQueueUnfolded.value = true;
+    // The rows of a folded queue take the focus only once they are drawn as unfolded.
+    requestAnimationFrame(() => screen.querySelector<HTMLElement>(".queue .current")?.focus());
+  },
+};
+
+function focusSearch(_: App, screen: ParentNode) {
+  screen.querySelector<HTMLInputElement>(".search input")?.select();
+}
+
+/** Does what a pressed key stands for. `screen` is our screen, with the element that has the focus in it. */
+export function pressKey(event: KeyboardEvent, app: App, screen: ParentNode & DocumentOrShadowRoot) {
+  const focused = screen.activeElement;
   if (app.dialog.value) return;
   const name = keyName(event);
   if (app.menu.current.value) return pressKeyInMenu(event, app, focused);
+  if (focused?.closest(".search") && pressKeyInSearch(name, app)) {
+    event.preventDefault();
+    return;
+  }
   if (focused instanceof HTMLInputElement) {
     if (name === "Escape") focused.blur();
     // A text field keeps its keys, and a slider those that move it.
     if (focused.type === "search" || name.startsWith("Arrow")) return;
+  }
+  const goal = goals[name];
+  if (goal) {
+    event.preventDefault();
+    return goal(app, screen);
+  }
+  // The albums and artists of the library take the arrows until another part has the focus, as a list of songs does.
+  const row = focused?.closest("[data-rows]") ? focused : screen.querySelector(".list [data-rows]");
+  if (row instanceof HTMLElement && pressKeyOnRow(name, row)) {
+    event.preventDefault();
+    return;
   }
   const isPressingButton = focused instanceof HTMLButtonElement && (name === "Enter" || name === " ");
   const action = actions[name];
   if (!action || isPressingButton) return;
   event.preventDefault();
   action(app);
+}
+
+const ROW_STEPS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1 };
+
+/** The keys for the suggestions; false for those the field keeps. */
+function pressKeyInSearch(name: string, { searchField }: App): boolean {
+  const step = ROW_STEPS[name];
+  if (step) searchField.move(step);
+  else if (name === "Escape" && searchField.isOpen.value) searchField.close();
+  else return false;
+  return true;
+}
+
+/** Moves along the rows of the right column or the library and acts on them; false for a key that means nothing there.
+ * When `row` is the part around the rows, the first step leads to the first row. */
+function pressKeyOnRow(name: string, row: HTMLElement): boolean {
+  const step = ROW_STEPS[name];
+  if (step !== undefined) {
+    const rows = [...(row.closest("[data-rows]")?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+    // The focus can be on a button inside a row.
+    rows[rows.indexOf(row.closest<HTMLElement>("[data-row]") ?? row) + step]?.focus();
+    return true;
+  }
+  if (name !== "Enter" || !row.dataset.row) return false;
+  if (row.dataset.row === "song") row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  else row.click();
+  return true;
 }
 
 function pressKeyInMenu(event: KeyboardEvent, { menu }: App, focused: Element | null) {

@@ -60,6 +60,18 @@ export function findPart(value: unknown, key: string): unknown {
   return undefined;
 }
 
+const FIRST_TAB = ["contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content"];
+
+/** The sections of a page with one column, such as an artist or a part of the library. */
+export function pageSections(answer: unknown, what: string): unknown[] {
+  need(part(answer, ...FIRST_TAB, "sectionListRenderer"), what);
+  return list(answer, ...FIRST_TAB, "sectionListRenderer", "contents");
+}
+
+/** Whether a section says something in place of a list, as an empty list does. */
+export const showsMessage = (section: unknown) =>
+  part(section, "itemSectionRenderer", "contents", 0, "messageRenderer") !== undefined;
+
 const SMALLEST_COVER_PX = 60;
 
 /** The address of the smallest picture that is large enough for a row. */

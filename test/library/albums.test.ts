@@ -30,10 +30,13 @@ test("an album gives its year and its tracks in order", async () => {
   await settled(youtube);
   const made = youtube.music.albums.find((album) => album.id === id);
   assert.ok(made);
-  assert.deepEqual(albums.facts(id).value, {
-    year: made.year,
-    tracks: made.songs.map((song) => ({ videoId: song.id, title: song.title })),
-  });
+  const { album, problem } = albums.album(id).value;
+  assert.equal(problem, null);
+  assert.deepEqual([album?.title, album?.kind, album?.year], [made.title, made.type, made.year]);
+  assert.deepEqual(
+    album?.songs.map(({ videoId, title }) => [videoId, title]),
+    made.songs.map((song) => [song.id, song.title]),
+  );
 });
 
 test("albums needed twice, and again after a second start, are asked for once", async () => {
@@ -45,7 +48,7 @@ test("albums needed twice, and again after a second start, are asked for once", 
   await second.need(ids);
   await settled(youtube);
   assert.equal(youtube.requests.length, 10);
-  assert.ok(ids.every((id) => second.facts(id).value));
+  assert.ok(ids.every((id) => second.album(id).value.album));
 });
 
 test("at most four albums are asked for at the same time", async () => {
@@ -66,9 +69,20 @@ test("a refused album is asked for again after a minute, not before", async () =
   await albums.need([id]);
   await settled(youtube);
   assert.equal(youtube.requests.length, 1);
-  assert.deepEqual(albums.facts(id).value, { year: null, tracks: [] });
+  assert.deepEqual(albums.album(id).value, { album: null, problem: "unreachable" });
   clock.time = 60_000;
   await albums.need([id]);
   await settled(youtube);
-  assert.equal(albums.facts(id).value?.year, youtube.music.albums[0]?.year);
+  assert.equal(albums.album(id).value.album?.year, youtube.music.albums[0]?.year);
+});
+
+test("a refused album is asked for again at once when the user opens it", async () => {
+  const { youtube, start, ids } = setUp();
+  const [id] = ids as [string];
+  const albums = start();
+  youtube.failNext("/browse", "refuse");
+  await albums.need([id]);
+  await settled(youtube);
+  await albums.open(id);
+  assert.equal(albums.album(id).value.album?.id, id);
 });

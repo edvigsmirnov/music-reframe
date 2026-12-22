@@ -59,6 +59,15 @@ test("back shows the same view as before, with what was set in it", () => {
   assert.deepEqual([lists.canGoBack.value, lists.canGoForward.value], [false, true]);
 });
 
+test("opening the open list again adds no step to the way back", () => {
+  const { lists, shown } = setUp("/playlist?list=one");
+  lists.start(null);
+  lists.open(playlist("two"));
+  lists.open(playlist("two"));
+  lists.back();
+  assert.equal(shown(), "one");
+});
+
 test("opening a list after going back ends the way forward", () => {
   const { lists, shown } = setUp("/playlist?list=one");
   lists.start(null);

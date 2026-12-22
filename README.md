@@ -10,11 +10,17 @@ It is not made by YouTube or Google.
 
 - Playlists, the open list, the queue and the player controls are on screen together.
 - A playlist opens from a copy stored in the browser, and the extension then checks YouTube Music for changes.
+- Search, artists, albums and a second playlist open in a column beside the open list, which stays where it was. Songs
+  the open playlist has are marked there.
+- An artist shows the top songs, the releases by kind and year, the videos and similar artists. A release unfolds to its
+  songs in place.
+- An album, or all songs of an artist, can also open as the list.
 - A list can be sorted and filtered, and it plays in the order on screen. Sorting changes only the view, not the playlist.
 - Playlists can be filtered, ordered and pinned to the top.
 - The borders between the columns can be dragged, and the text size can be changed.
-- "Normal page" shows YouTube Music's own page while the music keeps playing. Search, artists, albums, likes and changes
-  to playlists are found there.
+- The library lists its songs, albums and artists, the artists you follow and the history.
+- "Normal page" shows YouTube Music's own page at the same place while the music keeps playing. Likes and changes to
+  playlists are found there.
 
 ## Install
 

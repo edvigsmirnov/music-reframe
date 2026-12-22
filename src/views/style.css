@@ -28,6 +28,8 @@
   --accent-soft: rgba(255, 78, 69, 0.14);
   --selected: rgba(110, 140, 255, 0.2);
   --focus: #6e8cff;
+  --ok: #4cc38a;
+  --warning: #f0b429;
   /* One unit of length: it grows with the window, so a big screen shows bigger texts and rows, not only more space. */
   --u: calc(1px * var(--scale, 1));
   --title: 22;
@@ -179,8 +181,22 @@ input[type="search"]:focus {
   object-fit: cover;
   background: var(--bg-raised);
 }
+.cover.round {
+  border-radius: 50%;
+}
 .spacer {
   flex: 1;
+}
+.muted {
+  color: var(--muted);
+}
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+.link:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .topbar {
@@ -194,6 +210,52 @@ input[type="search"]:focus {
 .brand {
   font-weight: 700;
   white-space: nowrap;
+}
+.search {
+  position: relative;
+  flex: 0 1 calc(460 * var(--u));
+  min-width: calc(120 * var(--u));
+  margin-left: calc(6 * var(--u));
+}
+.search input {
+  width: 100%;
+}
+.suggestions {
+  position: absolute;
+  z-index: 18;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: calc(300 * var(--u));
+  padding: 5px;
+  background: var(--bg-over);
+  border: 1px solid var(--line-over);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px #000a;
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-height: calc(30 * var(--u));
+  padding: 0 calc(10 * var(--u));
+  border-radius: 5px;
+  cursor: pointer;
+}
+.suggestion:hover,
+.suggestion.marked {
+  background: #33333a;
+}
+.suggestion .main {
+  flex: 1;
+}
+.suggestion .by {
+  margin-left: calc(8 * var(--u));
+  color: var(--muted);
+}
+.suggestion > .sign {
+  color: var(--muted);
+  font-size: calc(12 * var(--u));
 }
 .text-size {
   display: flex;
@@ -267,12 +329,24 @@ input[type="search"]:focus {
 .right > .resizer {
   left: calc(-4 * var(--u));
 }
+.right > .resizer.horizontal {
+  position: relative;
+  left: 0;
+  width: 100%;
+  height: calc(7 * var(--u));
+  margin: -3px 0;
+  flex: none;
+  cursor: row-resize;
+}
 .resizer:hover,
 .resizer.active {
   background: var(--focus);
   opacity: 0.7;
 }
 
+.places {
+  padding: calc(8 * var(--u)) calc(6 * var(--u)) 0;
+}
 .side-head {
   display: flex;
   gap: calc(4 * var(--u));
@@ -304,6 +378,9 @@ input[type="search"]:focus {
 .playlist.open {
   background: var(--accent-soft);
   font-weight: 600;
+}
+.playlist.on-right {
+  box-shadow: inset -3px 0 0 var(--focus);
 }
 .playlist .title {
   flex: 1;
@@ -357,6 +434,9 @@ input[type="search"]:focus {
 }
 .song-filter {
   flex: 0 1 calc(190 * var(--u));
+}
+.list-sections {
+  padding: 0 calc(16 * var(--u)) calc(8 * var(--u));
 }
 .row {
   display: grid;
@@ -534,7 +614,7 @@ input[type="search"]:focus {
   }
 }
 .no-covers .rows .cover,
-.no-covers .small-row .cover {
+.no-covers .small-row:not(.place-row) .cover {
   display: none;
 }
 .row.loading .bar {
@@ -654,30 +734,137 @@ input[type="search"]:focus {
   background: #000;
 }
 
+.details {
+  flex: 1 1 0;
+  min-height: calc(140 * var(--u));
+  display: flex;
+  flex-direction: column;
+}
 .queue {
-  flex: 1;
+  --folded: calc(40 * var(--u));
+  /* It shrinks to what the details leave, which keep their least height. */
+  flex: 0 1 var(--queue-height, 42%);
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: clip;
+  border-top: 1px solid var(--line);
+  transition: flex-basis 260ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.queue.folded {
+  flex-basis: var(--folded);
+}
+/* The rows stay until the slide is over. */
+.queue.folded .section-body {
+  visibility: hidden;
+  transition: visibility 0s 260ms;
+}
+.queue-alone .queue {
+  flex-grow: 1;
+  border-top: 0;
+}
+.resizer.active + .queue {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .queue,
+  .queue.folded .section-body {
+    transition: none;
+  }
 }
 .section-head {
   display: flex;
   align-items: center;
+  gap: calc(4 * var(--u));
   min-height: calc(34 * var(--u));
-  padding: 3px calc(14 * var(--u));
+  padding: 3px calc(8 * var(--u)) 3px calc(14 * var(--u));
   font-size: calc(12 * var(--u));
   color: var(--muted);
   flex: none;
+}
+.details > .section-head {
+  padding-left: calc(6 * var(--u));
+}
+.section-head .trail {
+  flex: 1;
 }
 .section-head b {
   color: var(--text);
   font-weight: 600;
 }
+.folded-head {
+  width: 100%;
+  min-height: var(--folded);
+  padding-right: calc(14 * var(--u));
+  gap: calc(10 * var(--u));
+  text-align: left;
+  white-space: pre;
+}
+.folded-head:hover {
+  background: var(--bg-raised);
+}
+.folded-head > .sign {
+  font-size: calc(17 * var(--u));
+}
 .section-body {
+  position: relative;
+  outline: none;
   overflow: auto;
   flex: 1;
+  min-height: 0;
   padding-bottom: calc(10 * var(--u));
   scrollbar-width: thin;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(4 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u));
+}
+.card .cover {
+  width: calc(76 * var(--u));
+  height: calc(76 * var(--u));
+  border-radius: 6px;
+}
+.card .cover.round {
+  border-radius: 50%;
+}
+.card-names {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card h2 {
+  margin: 0;
+  font-size: calc(17 * var(--u));
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card .muted {
+  font-size: calc(13 * var(--u));
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--u));
+  padding: 0 calc(14 * var(--u)) calc(10 * var(--u));
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  min-height: calc(34 * var(--u));
+  padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u)) calc(14 * var(--u));
+  font-size: calc(13 * var(--u));
+  color: var(--muted);
+}
+.actions.more {
+  padding-top: calc(8 * var(--u));
+}
+.group b {
+  font-weight: 400;
 }
 .small-row {
   display: flex;
@@ -693,9 +880,95 @@ input[type="search"]:focus {
 .small-row .main {
   flex: 1;
 }
-.small-row .main span {
+.small-row .by {
   margin-left: calc(8 * var(--u));
   color: var(--muted);
+}
+.small-row:has(.main > .side) {
+  min-height: calc(42 * var(--u));
+}
+.small-row .track {
+  flex: none;
+  min-width: calc(26 * var(--u));
+  text-align: right;
+  color: var(--muted);
+  font-size: calc(12 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+.small-row .here {
+  color: var(--ok);
+}
+.small-row .other-version {
+  color: var(--warning);
+  font-size: calc(12 * var(--u));
+  white-space: nowrap;
+}
+.small-row:focus {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+.small-row.not-available {
+  opacity: 0.45;
+}
+.hover-action {
+  visibility: hidden;
+  color: var(--muted);
+  font-size: calc(12 * var(--u));
+}
+.hover-action:hover {
+  color: var(--text);
+}
+.small-row:hover .hover-action {
+  visibility: visible;
+}
+.rows-space .small-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.small-row-sizer {
+  position: absolute;
+  visibility: hidden;
+  height: calc(30 * var(--u));
+}
+.place-row {
+  min-height: calc(40 * var(--u));
+  cursor: pointer;
+}
+.place-row .cover {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+}
+/* The browser skips the rows out of view, so thousands of them cost little. */
+.library-rows .place-row {
+  padding: 0 calc(16 * var(--u));
+  content-visibility: auto;
+  contain-intrinsic-height: calc(42 * var(--u));
+}
+.large .library-rows .place-row {
+  min-height: calc(62 * var(--u));
+  contain-intrinsic-height: calc(62 * var(--u));
+}
+.large .library-rows .cover {
+  width: calc(50 * var(--u));
+  height: calc(50 * var(--u));
+}
+.large .library-rows .cover.round {
+  border-radius: 50%;
+}
+.fold {
+  width: calc(20 * var(--u));
+  margin: 0 calc(-6 * var(--u)) 0 calc(-8 * var(--u));
+  font-size: calc(12 * var(--u));
+}
+.release-songs {
+  padding: 0 0 calc(6 * var(--u)) calc(16 * var(--u));
+}
+.release-songs > .side {
+  display: block;
+  padding: calc(4 * var(--u)) calc(14 * var(--u));
+  color: var(--muted);
+  font-size: calc(12 * var(--u));
 }
 .small-row .side {
   color: var(--muted);

@@ -2,6 +2,7 @@ import { batch, type ReadonlySignal, type Signal, signal } from "@preact/signals
 import { type RecordStore, Shelf } from "../storage/storage.ts";
 import type { PlaylistStart } from "../youtube/playlist.ts";
 import type { Entry, PlaylistInfo } from "../youtube/types.ts";
+import { waitFor } from "./wait-for.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
 const MINUTE_MS = 60_000;
@@ -56,7 +57,7 @@ export class Playlists {
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
     this.#lists = new Shelf(store, `${accountKey}/`, 1);
-    this.#songs = new Shelf(store, `${accountKey}/playlist/`, 1);
+    this.#songs = new Shelf(store, `${accountKey}/playlist/`, 2);
     this.#now = now;
     this.list = this.#list;
     this.listProblem = this.#listProblem;
@@ -111,15 +112,8 @@ export class Playlists {
   }
 
   /** Opens a playlist and waits only until its first songs are there, or until it could not be read. */
-  async openStart(id: string): Promise<void> {
-    let stopWaiting = () => {};
-    const firstSongs = new Promise<void>((resolve) => {
-      stopWaiting = this.playlist(id).subscribe(({ playlist }) => {
-        if (playlist) resolve();
-      });
-    });
-    await Promise.race([this.open(id), firstSongs]);
-    stopWaiting();
+  openStart(id: string): Promise<void> {
+    return waitFor(this.playlist(id), ({ playlist }) => playlist !== null, this.open(id));
   }
 
   read(id: string): Promise<void> {

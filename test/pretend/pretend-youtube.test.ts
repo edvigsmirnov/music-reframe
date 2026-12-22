@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import type { RequestPath } from "../../src/shared/messages.ts";
 import { readAccount } from "../../src/youtube/account.ts";
 import { readPlaylistList } from "../../src/youtube/library.ts";
 import { readMoreSongs, readPlaylist } from "../../src/youtube/playlist.ts";
 import type { Entry, PlaylistInfo } from "../../src/youtube/types.ts";
 import { LARGE_PLAYLIST } from "./music.ts";
-import { PretendYouTube } from "./pretend-youtube.ts";
+import { FOUND_PER_ANSWER, PretendYouTube } from "./pretend-youtube.ts";
 
 async function ask(youtube: PretendYouTube, path: RequestPath, body: Record<string, unknown>): Promise<unknown> {
   return JSON.parse(await youtube.call("request", { path, body }));
@@ -101,4 +102,34 @@ test("a planned fault hits one request to its address and no other", async () =>
   const browse = () => ask(youtube, "/browse", { browseId: "VLLM" });
   await assert.rejects(browse, /refused \/browse/);
   assert.equal(readPlaylist(await browse()).title, "Liked Music");
+});
+
+test("an artist of the pretend YouTube Music has all releases on the page and in the full lists behind it", async () => {
+  const youtube = new PretendYouTube();
+  const music = new YouTubeMusic(youtube);
+  const releasesOf = (id: string) => youtube.music.albums.filter(({ artist }) => artist.id === id);
+  const made = youtube.music.artists.find(({ id }) => releasesOf(id).filter(({ type }) => type === "Album").length > 3);
+  assert.ok(made, "an artist has more albums than the page shows");
+  const artist = await music.artist(made.id);
+  const lists = await Promise.all(artist.moreReleases.map((list) => music.releases(list)));
+  const read = new Set([...artist.releases, ...lists.flat()].map(({ id }) => id));
+  assert.equal(artist.name, made.name);
+  assert.deepEqual(read, new Set(releasesOf(made.id).map(({ id }) => id)));
+});
+
+test("a search of the pretend YouTube Music goes on until all songs of an artist are found", async () => {
+  const youtube = new PretendYouTube();
+  const music = new YouTubeMusic(youtube);
+  const made = youtube.music.songs.filter(({ title, artists }) =>
+    [title, ...artists.map(({ name }) => name)].join(" ").includes("Odd Harbour"),
+  );
+  assert.ok(made.length > FOUND_PER_ANSWER, "the songs need more than one answer");
+  const { items, next } = await music.searchOfKind("odd harbour", "song");
+  const found = [...items];
+  for (let token = next; token; ) {
+    const page = await music.moreFound(token, "song");
+    found.push(...page.items);
+    token = page.next;
+  }
+  assert.equal(found.length, made.length);
 });

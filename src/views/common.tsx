@@ -28,11 +28,12 @@ export function IconButton({ icon, label, onClick, isDisabled, isOn, kind = "" }
   );
 }
 
-export function Cover({ address }: { address: string | null }) {
+export function Cover({ address, isRound = false }: { address: string | null; isRound?: boolean }) {
+  const kind = isRound ? "cover round" : "cover";
   return address ? (
-    <img class="cover" src={address} alt="" loading="lazy" decoding="async" draggable={false} />
+    <img class={kind} src={address} alt="" loading="lazy" decoding="async" draggable={false} />
   ) : (
-    <span class="cover" />
+    <span class={kind} />
   );
 }
 
@@ -47,4 +48,25 @@ export function Cut({ text, kind = "" }: { text: string; kind?: string }) {
 
 export function Empty({ children }: { children: ComponentChildren }) {
   return <div class="empty">{children}</div>;
+}
+
+type ChoicesProps<Choice extends string> = {
+  choices: readonly { choice: Choice; label: string }[];
+  chosen: Choice;
+  onChoose: (choice: Choice) => void;
+};
+
+/** Buttons of which one is on. */
+export function Choices<Choice extends string>({ choices, chosen, onChoose }: ChoicesProps<Choice>) {
+  return choices.map(({ choice, label }) => (
+    <button
+      key={choice}
+      type="button"
+      class={`pill ${choice === chosen ? "on" : ""}`}
+      aria-pressed={choice === chosen}
+      onClick={() => onChoose(choice)}
+    >
+      {label}
+    </button>
+  ));
 }

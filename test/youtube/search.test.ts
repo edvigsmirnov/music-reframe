@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { findPart, UnreadableAnswer } from "../../src/youtube/answer.ts";
+import {
+  readMoreFound,
+  readSearch,
+  readSearchOfKind,
+  readSuggestions,
+  type SearchKind,
+} from "../../src/youtube/search.ts";
+import type { Found } from "../../src/youtube/types.ts";
+import { recordedAnswer, without } from "../answers.ts";
+
+const answer = recordedAnswer("signed-out-search");
+const nameOf = (found: Found) =>
+  "song" in found ? found.song.title : "album" in found ? found.album.title : found.item.name;
+
+test("a search over all kinds starts with the best result and leaves out podcasts and profiles", () => {
+  const found = readSearch(answer);
+  assert.deepEqual(
+    found.slice(0, 4).map((each) => [each.kind, nameOf(each)]),
+    [
+      ["video", "text5"],
+      ["song", "text5"],
+      ["artist", "text7"],
+      ["video", "text27"],
+    ],
+  );
+  assert.deepEqual(new Set(found.map(({ kind }) => kind)), new Set(["video", "song", "artist", "album", "playlist"]));
+});
+
+test("the best result carries its artist and its length", () => {
+  const [best] = readSearch(answer);
+  assert.ok(best?.kind === "video");
+  assert.deepEqual(best.song.artists, [{ id: "UCid8", name: "text7" }]);
+  assert.equal(best.song.seconds, 237);
+});
+
+test("a found album says its kind, its artist and its year", () => {
+  const album = readSearch(answer).find(({ kind }) => kind === "album");
+  assert.ok(album?.kind === "album");
+  const { kind, artists, year } = album.album;
+  assert.deepEqual([kind, artists, year], ["Single", [{ id: "UCid8", name: "text7" }], 1111]);
+});
+
+test("a found playlist has its id without VL and the line below its name", () => {
+  const playlist = readSearch(answer).find(({ kind }) => kind === "playlist");
+  assert.ok(playlist?.kind === "playlist");
+  assert.equal(playlist.item.id, "PLid49");
+  assert.equal(playlist.item.facts, "text51 · 111 word");
+});
+
+const kinds: [kind: SearchKind, file: string][] = [
+  ["song", "signed-out-searchSongs"],
+  ["artist", "signed-out-searchArtists"],
+  ["album", "signed-out-searchAlbums"],
+  ["video", "signed-out-searchVideos"],
+  ["playlist", "signed-out-searchPlaylists"],
+];
+for (const [kind, file] of kinds) {
+  test(`a search for the kind ${kind} gives three results of that kind`, () => {
+    const { items } = readSearchOfKind(recordedAnswer(file), kind);
+    assert.deepEqual(
+      items.map((each) => each.kind),
+      [kind, kind, kind],
+    );
+  });
+}
+
+test("found songs carry album and length, and a token leads to more of them", () => {
+  const { items, next } = readSearchOfKind(recordedAnswer("signed-out-searchSongs"), "song");
+  const [first] = items;
+  assert.ok(first?.kind === "song");
+  assert.equal(first.song.seconds, 239);
+  assert.equal(first.song.album?.name, "text7");
+  assert.notEqual(next, null);
+  const more = readMoreFound(recordedAnswer("signed-out-searchSongsNext"), "song");
+  assert.equal(more.items.length, 3);
+});
+
+/** The page of a search: a message with a button alone, then `sections`. */
+function searchPage(...sections: object[]) {
+  const about = { itemSectionRenderer: { contents: [{ messageRenderer: { button: {} } }] } };
+  const content = { sectionListRenderer: { contents: [about, ...sections] } };
+  return { contents: { tabbedSearchResultsRenderer: { tabs: [{ tabRenderer: { content } }] } } };
+}
+
+test("a search that found nothing gives an empty list", () => {
+  const message = { messageRenderer: { text: { runs: [{ text: "No results for " }, { text: "abc" }] } } };
+  const nothing = searchPage({ itemSectionRenderer: { contents: [message] } });
+  assert.deepEqual(readSearch(nothing), []);
+  assert.deepEqual(readSearchOfKind(nothing, "song"), { items: [], next: null });
+});
+
+test("a search with neither results nor a message is reported, not read as empty", () => {
+  assert.throws(() => readSearch(searchPage()), UnreadableAnswer);
+  assert.throws(() => readSearchOfKind(searchPage(), "song"), UnreadableAnswer);
+  assert.throws(() => readMoreFound({}, "song"), UnreadableAnswer);
+});
+
+for (const missing of ["tabbedSearchResultsRenderer", "flexColumns"]) {
+  test(`a search without ${missing} is reported, not read as empty`, () => {
+    assert.throws(() => readSearch(without(answer, missing)), UnreadableAnswer);
+  });
+}
+
+test("results of one kind that lead nowhere are reported, not read as empty", () => {
+  const broken = without(recordedAnswer("signed-out-searchSongs"), "watchEndpoint");
+  assert.throws(() => readSearchOfKind(broken, "song"), UnreadableAnswer);
+});
+
+test("one result that leads nowhere is left out", () => {
+  const songs = recordedAnswer("signed-out-searchSongs");
+  const overlay = findPart(songs, "overlay") as Record<string, unknown>;
+  delete overlay.musicItemThumbnailOverlayRenderer;
+  assert.equal(readSearchOfKind(songs, "song").items.length, 2);
+});
+
+test("an answer without sections has no suggestions", () => {
+  assert.deepEqual(readSuggestions({}), { phrases: [], results: [] });
+});
+
+test("suggestions in an unknown section are reported, not read as empty", () => {
+  const broken = without(recordedAnswer("signed-out-suggestions"), "searchSuggestionsSectionRenderer");
+  assert.throws(() => readSuggestions(broken), UnreadableAnswer);
+});
+
+test("suggestions are phrases to search for and results to open", () => {
+  const { phrases, results } = readSuggestions(recordedAnswer("signed-out-suggestions"));
+  assert.deepEqual(phrases, ["text1text2", "text1text4", "text1text6"]);
+  assert.deepEqual(
+    results.map((each) => [each.kind, nameOf(each)]),
+    [
+      ["artist", "text8"],
+      ["song", "text11"],
+      ["song", "text14"],
+    ],
+  );
+});

@@ -9,7 +9,7 @@ export function readSeconds(clock: string | null): number | null {
   return clock.split(":").reduce((total, digits) => total * 60 + Number(digits), 0);
 }
 
-const pageId = (run: unknown) => text(run, "navigationEndpoint", "browseEndpoint", "browseId");
+export const pageId = (run: unknown) => text(run, "navigationEndpoint", "browseEndpoint", "browseId");
 
 /** The artists of a line such as "A, B & C • 1M views": names stand between separators, up to the first dot. */
 export function readArtists(runs: unknown[]): Named[] {
@@ -20,17 +20,19 @@ export function readArtists(runs: unknown[]): Named[] {
     .filter(({ name }) => name !== "");
 }
 
-function readAlbum(columns: unknown[][]): Named | null {
+export function readAlbumName(columns: unknown[][]): Named | null {
   const run = columns.flat().find((each) => pageId(each)?.startsWith("MPRE"));
   return run ? { id: pageId(run), name: text(run, "text") ?? "" } : null;
 }
 
+/** The texts of a row, column by column. */
+export const readColumns = (row: unknown) =>
+  list(row, "flexColumns").map((column) => list(column, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"));
+
 /** A row of a playlist. `position` names rows for which YouTube gives no id of their own. */
 export function readEntry(item: unknown, position: number): Entry {
   const row = need(part(item, "musicResponsiveListItemRenderer"), "a song row");
-  const columns = list(row, "flexColumns").map((column) =>
-    list(column, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"),
-  );
+  const columns = readColumns(row);
   const title = need(text(columns[0]?.[0], "text"), "the title of a song");
   const givenEntryId = text(row, "playlistItemData", "playlistSetVideoId");
   const givenVideoId =
@@ -45,7 +47,7 @@ export function readEntry(item: unknown, position: number): Entry {
     videoId: givenVideoId ?? `missing-${entryId}`,
     title,
     artists: readArtists(columns[1] ?? []),
-    album: readAlbum(columns),
+    album: readAlbumName(columns),
     seconds: readSeconds(clock),
     cover: picture(part(row, "thumbnail")),
     like: LIKES[text(findPart(part(row, "menu"), "likeButtonRenderer"), "likeStatus") ?? ""] ?? "none",

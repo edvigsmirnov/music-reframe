@@ -7,11 +7,12 @@ const MIN_LIST_WIDTH_PX = 360;
 
 type Side = "left" | "right";
 const MIN_WIDTH_PX: Record<Side, number> = { left: 160, right: 280 };
+/** The details keep this height while the queue below them grows, and the queue the other one. */
+const MIN_DETAILS_HEIGHT_PX = 140;
+const MIN_QUEUE_HEIGHT_PX = 120;
 
 /** The movable border between the list and the column at the given side. */
 export function Resizer({ side, width }: { side: Side; width: Signal<number | null> }) {
-  const [isActive, setActive] = useState(false);
-
   const move = (event: PointerEvent) => {
     const column = (event.currentTarget as Element).parentElement as HTMLElement;
     const list = column.parentElement?.querySelector(".list") as HTMLElement;
@@ -22,13 +23,30 @@ export function Resizer({ side, width }: { side: Side; width: Signal<number | nu
     width.value = Math.round(Math.max(MIN_WIDTH_PX[side], Math.min(most, wanted)));
   };
 
+  return <Handle size={width} move={move} />;
+}
+
+/** The movable border between the details and the unfolded queue below them. */
+export function QueueResizer({ height }: { height: Signal<number | null> }) {
+  const move = (event: PointerEvent) => {
+    const column = ((event.currentTarget as Element).parentElement as HTMLElement).getBoundingClientRect();
+    const most = column.height - MIN_DETAILS_HEIGHT_PX;
+    height.value = Math.round(Math.max(MIN_QUEUE_HEIGHT_PX, Math.min(most, column.bottom - event.clientY)));
+  };
+  return <Handle size={height} move={move} kind="horizontal" />;
+}
+
+type HandleProps = { size: Signal<number | null>; move: (event: PointerEvent) => void; kind?: string };
+
+function Handle({ size, move, kind = "" }: HandleProps) {
+  const [isActive, setActive] = useState(false);
   return (
     <div
       role="presentation"
-      class={`resizer ${isActive ? "active" : ""}`}
+      class={`resizer ${kind} ${isActive ? "active" : ""}`}
       title={texts.resize}
       onDblClick={() => {
-        width.value = null;
+        size.value = null;
       }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);

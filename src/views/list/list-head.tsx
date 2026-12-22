@@ -1,17 +1,24 @@
+import type { Signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
+import { LIBRARY_SECTIONS, type LibrarySection, type Place } from "../../rules/places.ts";
 import { useApp } from "../../state/app.ts";
+import type { LibraryView } from "../../state/library-view.ts";
 import type { ListView } from "../../state/list-view.ts";
 import { toggled } from "../../state/settings.ts";
 import { texts } from "../../texts/en.ts";
-import { IconButton } from "../common.tsx";
+import { Choices, IconButton } from "../common.tsx";
 import { Icon } from "../icon.tsx";
-import { usePlaylistMenu } from "../sidebar.tsx";
+import { ArtistLinks, namesOf } from "../links.tsx";
+import { useMenus } from "../menus.ts";
 
-export function ListHead({ view }: { view: ListView }) {
-  const { lists, settings, playView } = useApp();
-  const openPlaylistMenu = usePlaylistMenu();
-  const { playlist } = view.content.value;
-  const title = playlist?.title ?? "";
-  const isLarge = settings.largeRowLists.value.includes("songs");
+/** Lists that share a row size: all lists of songs, and the albums and artists of the library. */
+export type RowSizeGroup = "songs" | "library";
+
+type HeadProps = { title: string; facts: ComponentChildren; children: ComponentChildren };
+
+/** The ways back, the title and the controls of what the middle shows. */
+function Head({ title, facts, children }: HeadProps) {
+  const { lists } = useApp();
   return (
     <div class="list-head">
       <span class="history-buttons">
@@ -27,39 +34,105 @@ export function ListHead({ view }: { view: ListView }) {
         <h1 class="cut" title={title}>
           {title}
         </h1>
-        <Facts view={view} />
+        {facts}
       </div>
+      {children}
+    </div>
+  );
+}
+
+const FilterField = ({ filter }: { filter: Signal<string> }) => (
+  <input
+    type="search"
+    class="song-filter"
+    placeholder={texts.filter}
+    aria-label={texts.filterSongs}
+    value={filter.value}
+    onInput={(event) => {
+      filter.value = event.currentTarget.value;
+    }}
+  />
+);
+
+function RowSizeButton({ group }: { group: RowSizeGroup }) {
+  const { settings } = useApp();
+  const isLarge = settings.largeRowLists.value.includes(group);
+  return (
+    <IconButton
+      icon="rows"
+      label={isLarge ? texts.largeRows : texts.denseRows}
+      isOn={isLarge}
+      onClick={() => {
+        settings.largeRowLists.value = toggled(settings.largeRowLists.value, group);
+      }}
+    />
+  );
+}
+
+export function ListHead({ view }: { view: ListView }) {
+  const { playView } = useApp();
+  const { openPlaceMenu, openLibraryMenu } = useMenus();
+  const { place, list, content, filter } = view;
+  const { playlist } = content.value;
+  const title = place.kind === "library" ? texts.library : (playlist?.title ?? "");
+  const readAgain = () => list.read();
+  const openMenu = (event: MouseEvent) =>
+    place.kind === "library" ? openLibraryMenu(event, readAgain) : openPlaceMenu(event, place, title, readAgain);
+  return (
+    <Head title={title} facts={<Facts view={view} />}>
       {playlist && (
         <>
           <button type="button" class="pill main" disabled={!playlist.entries.length} onClick={() => playView(view, 0)}>
             <Icon name="play" />
             {texts.play}
           </button>
-          <input
-            type="search"
-            class="song-filter"
-            placeholder={texts.filter}
-            aria-label={texts.filterSongs}
-            value={view.filter.value}
-            onInput={(event) => {
-              view.filter.value = event.currentTarget.value;
-            }}
-          />
-          <IconButton
-            icon="rows"
-            label={isLarge ? texts.largeRows : texts.denseRows}
-            isOn={isLarge}
-            onClick={() => {
-              settings.largeRowLists.value = toggled(settings.largeRowLists.value, "songs");
-            }}
-          />
+          <FilterField filter={filter} />
+          <RowSizeButton group="songs" />
+          <IconButton icon="more" label={texts.menuOf(place.kind)} onClick={openMenu} />
+        </>
+      )}
+    </Head>
+  );
+}
+
+/** The head of the library's albums or artists. */
+export function LibraryHead({ view }: { view: LibraryView }) {
+  const { openLibraryMenu } = useMenus();
+  const { places, isComplete } = view.content.value;
+  const count = places && texts.places(view.place.id === "albums" ? "album" : "artist", places.length);
+  const facts = count && (isComplete ? count : texts.readSoFar(count));
+  return (
+    <Head title={texts.library} facts={<div class="meta">{facts ?? "\u00a0"}</div>}>
+      {places && (
+        <>
+          <FilterField filter={view.filter} />
+          <RowSizeButton group="library" />
           <IconButton
             icon="more"
-            label={texts.playlistMenu}
-            onClick={(event) => openPlaylistMenu(event, view.place.id)}
+            label={texts.menuOf("library")}
+            onClick={(event) => openLibraryMenu(event, view.read)}
           />
         </>
       )}
+    </Head>
+  );
+}
+
+const SECTION_CHOICES = LIBRARY_SECTIONS.map((section) => ({
+  choice: section,
+  label: texts.librarySections[section],
+}));
+
+/** Leads from one section of the library to another. */
+export function SectionChoices({ chosen }: { chosen: LibrarySection }) {
+  const { openList } = useApp();
+  return (
+    <div class="list-sections choices">
+      <Choices
+        choices={SECTION_CHOICES}
+        chosen={chosen}
+        onChoose={(section) => openList({ kind: "library", id: section } as Place)}
+      />
     </div>
   );
 }
@@ -68,12 +141,32 @@ function Facts({ view }: { view: ListView }) {
   const { playlist, isComplete } = view.content.value;
   const years = view.yearProgress.value;
   if (!playlist) return <div class="meta">{"\u00a0"}</div>;
-  const count = playlist.entries.length;
+  const count = texts.songs(playlist.entries.length);
   const facts = [
-    isComplete ? texts.songs(count) : texts.songsRead(count),
+    isComplete ? count : texts.readSoFar(count),
     isComplete && texts.duration(view.totalSeconds.value),
-    playlist.id === "LM" ? texts.likedNote : !playlist.isOwn && texts.readOnly,
+    view.place.kind === "playlist" && (playlist.id === "LM" ? texts.likedNote : !playlist.isOwn && texts.readOnly),
+    view.place.kind === "library" && view.place.id === "history" && texts.historyOrder,
     years && texts.yearProgress(years.known, years.total),
   ];
-  return <div class="meta cut">{facts.filter(Boolean).join(" · ")}</div>;
+  return (
+    <div class="meta cut">
+      <PlaceFacts view={view} />
+      {facts.filter(Boolean).join(" · ")}
+    </div>
+  );
+}
+
+/** What an album or an artist is, before the facts every list has. */
+function PlaceFacts({ view: { place } }: { view: ListView }) {
+  const { albums } = useApp();
+  if (place.kind === "artist") return <>{`${texts.kinds.artist} · `}</>;
+  const album = place.kind === "album" && albums.album(place.id).value.album;
+  if (!album) return null;
+  return (
+    <span title={namesOf(album.artists)}>
+      <ArtistLinks artists={album.artists} />
+      {` · ${[album.kind ?? texts.kinds.album, album.year].filter(Boolean).join(" · ")} · `}
+    </span>
+  );
 }

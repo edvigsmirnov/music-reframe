@@ -70,6 +70,8 @@ export async function openBrowser({ port, extension = EXTENSION }: { port: numbe
       if (context.name === "Music ReFrame") ours = context.id;
     }
     if (method === "Runtime.exceptionThrown") errors.push(JSON.stringify(params.exceptionDetails).slice(0, 500));
+    // YouTube Music asks before it is left while songs play, and nothing goes on until that is answered.
+    if (method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true });
   });
   for (const domain of ["Page", "Runtime", "Network"]) await send(`${domain}.enable`);
   // A headless browser gets a page without the app, and a fresh profile gets the consent page.

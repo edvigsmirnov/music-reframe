@@ -28,7 +28,24 @@ export type DemoPlaylist = {
   privacy: "PRIVATE" | "PUBLIC";
   entries: DemoEntry[];
 };
-export type DemoMusic = { albums: DemoAlbum[]; songs: DemoSong[]; playlists: DemoPlaylist[] };
+export type DemoMusic = {
+  artists: DemoArtist[];
+  albums: DemoAlbum[];
+  songs: DemoSong[];
+  /** Recordings of some of the songs, with ids of their own. */
+  videos: DemoSong[];
+  playlists: DemoPlaylist[];
+  library: DemoLibrary;
+};
+export type DemoLibrary = {
+  songs: DemoSong[];
+  albums: DemoAlbum[];
+  /** The artists of the library's songs. */
+  artists: DemoArtist[];
+  followed: DemoArtist[];
+  /** The last played first. */
+  history: DemoSong[];
+};
 
 export const LARGE_PLAYLIST = "Everything";
 const LARGE_PLAYLIST_SONGS = 5000;
@@ -170,5 +187,13 @@ export function makeMusic(seed = 7): DemoMusic {
     { id: "PLdemoAnna", title: "Winter mix", owner: "Anna", privacy: "PUBLIC", entries: toEntries(drawSongs(38)) },
     ...own.slice(7),
   ];
-  return { albums, songs, playlists };
+  const videos = songs.filter((_, index) => index % 9 === 0).map((song) => ({ ...song, id: `${song.id}-video` }));
+  const library: DemoLibrary = {
+    songs: songs.filter((_, index) => index % 3 === 0),
+    albums: albums.filter(({ type }, index) => type === "Album" && index % 2 === 0),
+    artists,
+    followed: artists.filter((_, index) => index % 2 === 0),
+    history: drawSongs(120),
+  };
+  return { artists, albums, songs, videos, playlists, library };
 }

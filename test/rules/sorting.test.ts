@@ -49,7 +49,7 @@ test("songs of one artist stay in the track order of their album when the artist
   ];
   const factsOf: FactsOf = () => ({
     year: 2001,
-    tracks: [
+    songs: [
       { videoId: "first", title: "first" },
       { videoId: "second", title: "second" },
     ],

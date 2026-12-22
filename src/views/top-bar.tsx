@@ -3,22 +3,24 @@ import { TEXT_SCALES } from "../state/settings.ts";
 import { texts } from "../texts/en.ts";
 import { AccountButton } from "./account-button.tsx";
 import { IconButton } from "./common.tsx";
+import { SearchBox } from "./search-box.tsx";
 
 export function TopBar() {
-  const { isRightShown, menu, dialog, showNormalPage } = useApp();
+  const { right, menu, dialog, showNormalPage } = useApp();
   return (
     <header class="topbar">
       <span class="brand">{texts.brand}</span>
+      <SearchBox />
       <span class="spacer" />
       <TextSize />
       <button
         type="button"
         class="text-button toggle-right"
         onClick={() => {
-          isRightShown.value = !isRightShown.value;
+          right.isShown.value = !right.isShown.value;
         }}
       >
-        {texts.queue}
+        {texts.rightColumn}
       </button>
       <button type="button" class="text-button" title={texts.normalPageHint} onClick={() => showNormalPage()}>
         {texts.normalPage}

@@ -5,24 +5,35 @@ import { Albums } from "../../src/library/albums.ts";
 import type { PlaylistState } from "../../src/library/playlists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { ListView } from "../../src/state/list-view.ts";
-import type { Entry } from "../../src/youtube/types.ts";
+import type { Entry, Song } from "../../src/youtube/types.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { PretendYouTube } from "../pretend/pretend-youtube.ts";
 
-function open(ids: string[]) {
+function open(ids: string[], facts: Partial<Song> = {}) {
   const stateOf = (entries: Entry[]): PlaylistState => ({
-    playlist: { id: "PL", title: "", isOwn: true, privacy: null, description: "", songCount: null, entries },
+    playlist: {
+      id: "PL",
+      title: "",
+      cover: null,
+      isOwn: true,
+      privacy: null,
+      description: "",
+      songCount: null,
+      entries,
+    },
     isComplete: true,
     problem: null,
   });
-  const content = signal(stateOf(ids.map((id) => entry(id))));
+  const content = signal(stateOf(ids.map((id) => entry(id, facts))));
   const albums = new Albums(new YouTubeMusic(new PretendYouTube()), new MemoryStore(), "account");
-  const view = new ListView({ kind: "playlist", id: "PL" }, content, albums);
+  const read = async () => {};
+  const list = { content, open: read, openStart: read, read };
+  const view = new ListView({ kind: "playlist", id: "PL" }, list, albums);
   const arrive = (more: string[]) => {
     content.value = stateOf([...ids, ...more].map((id) => entry(id)));
   };
-  return { view, arrive };
+  return { view, arrive, albums };
 }
 
 const idsOf = (rows: { entry: Entry }[]) => rows.map(({ entry: { entryId } }) => entryId);
@@ -48,6 +59,15 @@ test("a kept arrangement takes in new songs and leaves out later changes of filt
   arrive(["b"]);
   assert.deepEqual(idsOf(rows()), ["a", "b", "c"]);
   assert.deepEqual(idsOf(view.rows.value), ["c"]);
+});
+
+test("an album that cannot be read does not hold up the order by year", async () => {
+  const album = { id: "MPREb_unknown", name: "Lost" };
+  const { view, albums } = open(["a"], { album });
+  await albums.read(album.id);
+  assert.notEqual(albums.album(album.id).value.problem, null);
+  view.sortBy("year");
+  assert.equal(view.yearProgress.value, null);
 });
 
 test("a selection extends from the last chosen row, in both directions", () => {

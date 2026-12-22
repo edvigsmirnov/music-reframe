@@ -1,5 +1,6 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import type { PageLink } from "../page-link.ts";
+import type { Place } from "../rules/places.ts";
 import type { PageEvent, PlayerState } from "../shared/messages.ts";
 import { readQueue } from "../youtube/queue.ts";
 import type { Song } from "../youtube/types.ts";
@@ -11,7 +12,8 @@ const REFILL_BELOW = 10;
 /** Later in a song, "previous" goes to its start. */
 const RESTART_AFTER_SECONDS = 3;
 
-export type QueueSource = { title: string; playlistId: string };
+/** Where songs were played from; without a place for songs that stand in no list of their own, such as search results. */
+export type QueueSource = { title: string; place: Place | null };
 export type Queue = {
   songs: Song[];
   index: number;

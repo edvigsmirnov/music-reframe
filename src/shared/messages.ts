@@ -8,6 +8,7 @@ export const REQUEST_PATHS = [
   "/browse",
   "/music/get_queue",
   "/music/get_search_suggestions",
+  "/navigation/resolve_url",
   "/next",
   "/search",
 ] as const;
@@ -28,7 +29,7 @@ export type Calls = {
   /** Shows the page's own player bar when songs play, for the way to the normal page. */
   showPageBar: { send: null; answer: null };
   /** Opens a place in the page itself, for the way to the normal page. */
-  openInPage: { send: { playlistId: string }; answer: null };
+  openInPage: { send: { browseId: string }; answer: null };
   /** Opens YouTube Music's own settings, which have no address. */
   openPageSettings: { send: null; answer: null };
   setPlaying: { send: boolean; answer: null };

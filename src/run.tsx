@@ -18,7 +18,7 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
   /** Our screen is made at the first visit; the normal page alone costs nothing. */
   const showOurs = async () => {
     screen.show(true);
-    if (app) return app.lists.start(null);
+    if (app) return app.followAddress();
     try {
       const link = await connect();
       app = await createApp({ link, store, settings, history: browserHistory, placeVideo, showNormalPage });
@@ -39,13 +39,13 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
   addEventListener("popstate", (event) => {
     if (!screen.isShown) return;
     event.stopImmediatePropagation();
-    app?.lists.followHistory();
+    app?.followHistory();
   });
   for (const name of ["keydown", "keypress", "keyup"] as const) {
     const listen = (event: KeyboardEvent) => {
       if (!screen.isShown) return;
       event.stopImmediatePropagation();
-      if (app && name === "keydown") pressKey(event, app, screen.shadow.activeElement);
+      if (app && name === "keydown") pressKey(event, app, screen.shadow);
     };
     addEventListener(name, listen, true);
   }

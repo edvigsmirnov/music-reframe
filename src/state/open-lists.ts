@@ -1,13 +1,14 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import { addressOf, isSamePlace, type Place, placeOf } from "../rules/places.ts";
-import type { ListView } from "./list-view.ts";
+import type { LibraryView } from "./library-view.ts";
+import { ListView } from "./list-view.ts";
 
 /** The part of the browser the way back needs. */
 export type BrowserHistory = {
   readonly address: string;
   readonly state: unknown;
   push(state: object, address: string): void;
-  replace(state: object, address: string): void;
+  replace(state: unknown, address: string): void;
   back(): void;
   forward(): void;
 };
@@ -16,22 +17,28 @@ type OurState = { musicReframe: number };
 
 const positionIn = (state: unknown) => (state as Partial<OurState> | null)?.musicReframe;
 
+/** What the middle shows: a list of songs, or the albums or artists of the library. */
+export type OpenView = ListView | LibraryView;
+
 /** The open list and the lists before and after it. The browser's back button moves along the same way. */
 export class OpenLists {
-  readonly view: ReadonlySignal<ListView | null>;
+  readonly view: ReadonlySignal<OpenView | null>;
+  /** The open list when it is a list of songs. */
+  readonly songView: ReadonlySignal<ListView | null>;
   readonly canGoBack: ReadonlySignal<boolean>;
   readonly canGoForward: ReadonlySignal<boolean>;
-  #view = signal<ListView | null>(null);
+  #view = signal<OpenView | null>(null);
   #position = signal(0);
   #lastPosition = signal(0);
-  #views = new Map<number, ListView>();
+  #views = new Map<number, OpenView>();
   #history: BrowserHistory;
-  #makeView: (place: Place) => ListView;
+  #makeView: (place: Place) => OpenView;
 
-  constructor(history: BrowserHistory, makeView: (place: Place) => ListView) {
+  constructor(history: BrowserHistory, makeView: (place: Place) => OpenView) {
     this.#history = history;
     this.#makeView = makeView;
     this.view = this.#view;
+    this.songView = computed(() => (this.#view.value instanceof ListView ? this.#view.value : null));
     this.canGoBack = computed(() => this.#position.value > 0);
     this.canGoForward = computed(() => this.#position.value < this.#lastPosition.value);
   }
@@ -51,6 +58,12 @@ export class OpenLists {
       this.#goTo(position, place);
     });
     if (place) this.#history.replace({ musicReframe: position } satisfies OurState, addressOf(place));
+  }
+
+  /** Whether the middle shows this place. What the right column shows has the same form. */
+  isOpen({ kind, id }: { kind: string; id: string }): boolean {
+    const place = this.#view.value?.place;
+    return place?.kind === kind && place.id === id;
   }
 
   open(place: Place) {

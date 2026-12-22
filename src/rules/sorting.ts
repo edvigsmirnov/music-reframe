@@ -1,4 +1,3 @@
-import type { AlbumFacts } from "../youtube/album.ts";
 import type { Entry, Song } from "../youtube/types.ts";
 
 export const SORT_COLUMNS = ["title", "artist", "album", "year", "time"] as const;
@@ -7,6 +6,8 @@ export type Sort = { column: SortColumn; isDescending: boolean };
 
 /** An entry with its number in the list's own order. */
 export type NumberedEntry = { entry: Entry; number: number };
+/** What sorting needs to know of an album; its songs stand in track order. */
+export type AlbumFacts = { year: number | null; songs: readonly Pick<Song, "videoId" | "title">[] };
 export type FactsOf = (albumId: string) => AlbumFacts | null;
 
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -71,7 +72,7 @@ const compareIds = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The place on its album; unknown tracks come after the known ones. A video of a song has another id, so its title counts. */
 function trackOf({ videoId, title }: Song, facts: AlbumFacts | null): number {
-  const tracks = facts?.tracks ?? [];
+  const tracks = facts?.songs ?? [];
   const byId = tracks.findIndex((track) => track.videoId === videoId);
   const index = byId >= 0 ? byId : tracks.findIndex((track) => track.title === title);
   return index >= 0 ? index : tracks.length;

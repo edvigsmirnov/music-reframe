@@ -1,52 +1,76 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { type RecordStore, Shelf } from "../storage/storage.ts";
-import type { AlbumFacts } from "../youtube/album.ts";
-import type { YouTubeMusic } from "./youtube-music.ts";
+import type { Album } from "../youtube/types.ts";
+import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
 const REQUESTS_AT_ONCE = 4;
 const TRY_AGAIN_MS = 60_000;
 
-const UNREADABLE: AlbumFacts = { year: null, tracks: [] };
+export type AlbumState = {
+  /** Null until the first answer or a stored copy is there. */
+  album: Album | null;
+  problem: Problem | null;
+};
+const NOTHING_YET: AlbumState = { album: null, problem: null };
 
-/** Year and track order of albums, asked for once and then kept. */
+/** Albums with their songs, asked for once and then kept. */
 export class Albums {
-  #facts = new Map<string, Signal<AlbumFacts | null>>();
+  #known = new Map<string, Signal<AlbumState>>();
   /** Albums to ask for; the last one goes first, since it was needed most recently. */
   #waiting: string[] = [];
   #asked = new Set<string>();
-  #reading = new Set<string>();
+  #reading = new Map<string, Promise<void>>();
   #failedAt = new Map<string, number>();
   #running = 0;
   #youtube: YouTubeMusic;
-  #shelf: Shelf<AlbumFacts>;
+  #shelf: Shelf<Album>;
   #now: () => number;
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#shelf = new Shelf(store, `${accountKey}/album/`, 1);
+    this.#shelf = new Shelf(store, `${accountKey}/album/`, 2);
     this.#now = now;
   }
 
-  /** Null until the album was asked for and answered; without a year and tracks when that failed. */
-  facts(id: string): ReadonlySignal<AlbumFacts | null> {
+  album(id: string): ReadonlySignal<AlbumState> {
     return this.#get(id);
+  }
+
+  /** For an album the user opens: it does not wait for the others, nor for a minute after a failure. */
+  async open(id: string): Promise<void> {
+    await this.#load([id]);
+    if (!this.#isKnown(id)) await this.read(id);
+  }
+
+  /** Asks YouTube Music for an album again; the copy on screen stays until the answer is there. */
+  read(id: string): Promise<void> {
+    let reading = this.#reading.get(id);
+    if (!reading) {
+      reading = this.#read(id).finally(() => this.#reading.delete(id));
+      this.#reading.set(id, reading);
+    }
+    return reading;
   }
 
   /** Takes the albums from the store, and asks YouTube Music for those that are not there. */
   async need(ids: string[]): Promise<void> {
     const wanted = [...new Set(ids)].filter((id) => !this.#isKnown(id));
-    const unasked = wanted.filter((id) => !this.#asked.has(id));
-    for (const id of unasked) this.#asked.add(id);
-    const stored = await this.#shelf.readMany(unasked);
-    for (const [id, facts] of stored) this.#get(id).value = facts;
+    await this.#load(wanted);
     const missing = wanted.filter((id) => !this.#isKnown(id) && !this.#reading.has(id) && !this.#failedLately(id));
     this.#waiting = [...this.#waiting.filter((id) => !missing.includes(id)), ...missing.reverse()];
     while (this.#running < REQUESTS_AT_ONCE && this.#waiting.length) this.#work();
   }
 
+  /** Looks once for each album in the store. */
+  async #load(ids: string[]) {
+    const unasked = ids.filter((id) => !this.#asked.has(id));
+    for (const id of unasked) this.#asked.add(id);
+    const stored = await this.#shelf.readMany(unasked);
+    for (const [id, album] of stored) this.#get(id).value = { album, problem: null };
+  }
+
   #isKnown(id: string): boolean {
-    const facts = this.#get(id).value;
-    return facts !== null && facts !== UNREADABLE;
+    return this.#get(id).value.album !== null;
   }
 
   #failedLately(id: string): boolean {
@@ -56,27 +80,27 @@ export class Albums {
 
   async #work() {
     this.#running++;
-    for (let id = this.#waiting.pop(); id; id = this.#waiting.pop()) {
-      this.#reading.add(id);
-      try {
-        const facts = await this.#youtube.albumFacts(id);
-        this.#get(id).value = facts;
-        await this.#shelf.writeCopy(id, facts);
-      } catch {
-        this.#failedAt.set(id, this.#now());
-        this.#get(id).value = UNREADABLE;
-      }
-      this.#reading.delete(id);
-    }
+    for (let id = this.#waiting.pop(); id; id = this.#waiting.pop()) await this.read(id);
     this.#running--;
   }
 
-  #get(id: string): Signal<AlbumFacts | null> {
-    let facts = this.#facts.get(id);
-    if (!facts) {
-      facts = signal(null);
-      this.#facts.set(id, facts);
+  async #read(id: string) {
+    try {
+      const album = await this.#youtube.album(id);
+      this.#get(id).value = { album, problem: null };
+      await this.#shelf.writeCopy(id, album);
+    } catch (error) {
+      this.#failedAt.set(id, this.#now());
+      this.#get(id).value = { ...this.#get(id).value, problem: problemOf(error) };
     }
-    return facts;
+  }
+
+  #get(id: string): Signal<AlbumState> {
+    let state = this.#known.get(id);
+    if (!state) {
+      state = signal(NOTHING_YET);
+      this.#known.set(id, state);
+    }
+    return state;
   }
 }

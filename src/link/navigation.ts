@@ -7,7 +7,6 @@ async function navigate(endpoint: object): Promise<null> {
   return null;
 }
 
-export const openInPage = ({ playlistId }: { playlistId: string }) =>
-  navigate({ browseEndpoint: { browseId: `VL${playlistId}` } });
+export const openInPage = ({ browseId }: { browseId: string }) => navigate({ browseEndpoint: { browseId } });
 
 export const openPageSettings = () => navigate({ applicationSettingsEndpoint: { hack: true } });

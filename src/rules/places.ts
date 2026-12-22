@@ -1,14 +1,85 @@
+export type MusicKind = "playlist" | "album" | "artist";
+/** Music that has songs; for an artist it is all their songs. It opens in the middle or in the right column. */
+export type MusicPlace = { kind: MusicKind; id: string };
+
+/** The sections of the library that list songs, and those that list albums or artists. */
+export type SongSection = "songs" | "history";
+export type GroupSection = "albums" | "artists" | "followed";
+export type LibrarySection = SongSection | GroupSection;
+
+/** A place that is a list of songs. */
+export type SongPlace = MusicPlace | { kind: "library"; id: SongSection };
 /** What the middle of the interface can show. */
-export type Place = { kind: "playlist"; id: string };
+export type Place = SongPlace | { kind: "library"; id: GroupSection };
+
+/** The pages of YouTube Music for the library: the address, and the name its page opens it by. */
+export const LIBRARY_PAGES: Record<LibrarySection, { path: string; browseId: string }> = {
+  songs: { path: "/library/songs", browseId: "FEmusic_liked_videos" },
+  albums: { path: "/library/albums", browseId: "FEmusic_liked_albums" },
+  artists: { path: "/library/artists", browseId: "FEmusic_library_corpus_track_artists" },
+  followed: { path: "/library/subscriptions", browseId: "FEmusic_library_corpus_artists" },
+  history: { path: "/history", browseId: "FEmusic_history" },
+};
+export const LIBRARY_SECTIONS = Object.keys(LIBRARY_PAGES) as LibrarySection[];
+
+export const listsSongs = (place: Place): place is SongPlace =>
+  place.kind !== "library" || place.id === "songs" || place.id === "history";
+
+/** How each kind stands in the addresses of YouTube Music. A playlist and an artist have two forms. */
+const FORMS: [kind: MusicKind, path: RegExp][] = [
+  ["playlist", /^\/browse\/VL([\w-]+)$/],
+  ["album", /^\/browse\/(MPRE[\w-]+)$/],
+  ["artist", /^\/(?:channel|browse)\/(UC[\w-]+)$/],
+];
 
 /** The place an address of YouTube Music leads to, or null for a page we have no list for. */
 export function placeOf(address: string): Place | null {
   const { pathname, searchParams } = new URL(address);
-  const id = pathname === "/playlist" ? searchParams.get("list") : pathname.match(/^\/browse\/VL([\w-]+)$/)?.[1];
-  return id ? { kind: "playlist", id } : null;
+  const list = pathname === "/playlist" && searchParams.get("list");
+  return list ? { kind: "playlist", id: list } : placeOfPath(pathname);
+}
+
+function placeOfPath(pathname: string): Place | null {
+  for (const [kind, path] of FORMS) {
+    const id = pathname.match(path)?.[1];
+    if (id) return { kind, id };
+  }
+  const section = LIBRARY_SECTIONS.find((each) => {
+    const { path, browseId } = LIBRARY_PAGES[each];
+    return pathname === path || pathname === `/browse/${browseId}`;
+  });
+  return section ? ({ kind: "library", id: section } as Place) : null;
+}
+
+export const placeOfBrowseId = (browseId: string) => placeOfPath(`/browse/${browseId}`);
+
+/**
+ * Whether the page wrote the address with the public name of an artist (`/@name`) or of an album (the playlist of its
+ * songs). Only YouTube Music knows the id behind such a name.
+ */
+export function hasPublicName(address: string): boolean {
+  const { pathname, searchParams } = new URL(address);
+  if (pathname === "/playlist") return searchParams.get("list")?.startsWith("OLAK5uy_") ?? false;
+  return pathname.startsWith("/@");
 }
 
 /** YouTube Music's own address, so a reload, a bookmark and the normal page open the same place. */
-export const addressOf = ({ id }: Place) => `/playlist?list=${encodeURIComponent(id)}`;
+export function addressOf(place: Place): string {
+  if (place.kind === "library") return LIBRARY_PAGES[place.id].path;
+  const name = encodeURIComponent(place.id);
+  return { playlist: `/playlist?list=${name}`, album: `/browse/${name}`, artist: `/channel/${name}` }[place.kind];
+}
+
+/** The name YouTube Music's page itself opens the place by. */
+export function browseIdOf(place: Place): string {
+  if (place.kind === "library") return LIBRARY_PAGES[place.id].browseId;
+  return place.kind === "playlist" ? `VL${place.id}` : place.id;
+}
+
+/** The words an address of YouTube Music's search asks for, or null for any other address. */
+export function searchOf(address: string): string | null {
+  const { pathname, searchParams } = new URL(address);
+  return pathname === "/search" ? searchParams.get("q") || null : null;
+}
 
 export const isSamePlace = (a: Place, b: Place) => a.kind === b.kind && a.id === b.id;

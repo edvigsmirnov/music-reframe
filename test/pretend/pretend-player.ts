@@ -69,7 +69,7 @@ export class PretendPlayer {
 
   #find(videoIds: string[]): DemoSong[] {
     return videoIds.map((id) => {
-      const song = this.#music.songs.find((each) => each.id === id);
+      const song = [...this.#music.songs, ...this.#music.videos].find((each) => each.id === id);
       if (!song) throw new Error(`the pretend YouTube Music has no song ${id}`);
       return song;
     });

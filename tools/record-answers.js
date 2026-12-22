@@ -1,6 +1,6 @@
 // Paste into the console of a signed-in music.youtube.com tab. It only reads. It saves the shape of the answers for the
-// playlist list, one own playlist, Liked Music and the account menu to music-reframe-answers.json. Every name, title,
-// address and id is replaced before the file is written.
+// library (playlists, songs, albums, artists, history), one own playlist, Liked Music, one artist and the account menu to
+// music-reframe-answers.json. Every name, title, address and id is replaced before the file is written.
 (async () => {
   const app = document.querySelector("ytmusic-app");
   const read = async (path, body) => app.networkManager.fetch(path, body);
@@ -35,12 +35,13 @@
     "serializedShareEntity",
     "commandMetadata",
     "feedbackToken",
-    "params",
     "playerParams",
     "loggingDirectives",
     "topbar",
     "microformat",
   ]);
+  // YouTube's words for kinds of music, in English; they stand beside names in the same line.
+  const KEPT_TEXTS = new Set(["Song", "Video", "Artist", "Album", "Single", "EP", "Playlist", "Episode", "Podcast"]);
   const KEPT_ITEMS = 6;
   const known = new Map();
   const stand = (kind, value) => {
@@ -55,6 +56,7 @@
     return prefix.startsWith("VL") ? `VL${id(value.slice(2))}` : prefix + stand("id", value);
   };
   const text = (value) => {
+    if (KEPT_TEXTS.has(value.trim())) return value;
     if (/^\d{1,2}(:\d\d){1,2}$/.test(value) || !/[\p{L}\p{N}]/u.test(value)) return value;
     if (/^\p{N}[\p{N}.,\s]*$/u.test(value)) return value.replace(/\p{N}/gu, "1");
     if (/^\p{N}/u.test(value)) return value.replace(/\p{N}/gu, "1").replace(/\p{L}+/gu, "word");
@@ -77,6 +79,7 @@
     if (KEPT_KEYS.has(key)) return value;
     if (/^https?:|^\/\//.test(value))
       return `https://example.invalid/picture${value.match(/=[wsh]\d[\w-]*$/)?.[0] ?? ""}`;
+    if (key === "params") return stand("params", value);
     if (/(Id|Ids)$/.test(key) || key === "token" || key === "continuation") return id(value);
     if (/^(MUSIC|PRIVATE|PUBLIC|UNLISTED|ACTION|DEDUPE|LIKE|INDIFFERENT|DISLIKE|PLAYLIST)[A-Z_]*$/.test(value))
       return value;
@@ -107,6 +110,20 @@
     if (continuation) answers[`${name}Next`] = await read("/browse", { continuation });
   }
   answers.likedMusic = await read("/browse", { browseId: "VLLM" });
+  const sections = {
+    librarySongs: "FEmusic_liked_videos",
+    libraryAlbums: "FEmusic_liked_albums",
+    libraryArtists: "FEmusic_library_corpus_track_artists",
+    followedArtists: "FEmusic_library_corpus_artists",
+    history: "FEmusic_history",
+  };
+  for (const [name, browseId] of Object.entries(sections)) {
+    answers[name] = await read("/browse", { browseId });
+    const continuation = nextToken(answers[name]);
+    if (continuation) answers[`${name}Next`] = await read("/browse", { continuation });
+  }
+  const artistId = JSON.stringify(answers.followedArtists).match(/"browseId":"((?:MPLA)?UC[\w-]+)"/)?.[1];
+  if (artistId) answers.followedArtist = await read("/browse", { browseId: artistId.replace("MPLA", "") });
   answers.accountMenu = await read("/account/account_menu", {});
 
   const describe = (name) => {
