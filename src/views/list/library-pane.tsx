@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { useApp } from "../../state/app.ts";
 import type { LibraryView } from "../../state/library-view.ts";
 import { texts } from "../../texts/en.ts";
+import type { FoundPlace } from "../../youtube/types.ts";
 import { Empty } from "../common.tsx";
 import { FoundPlaceRow, idOfPlace } from "../small-rows.tsx";
 import { LibraryHead, SectionChoices } from "./list-head.tsx";
@@ -31,14 +32,24 @@ function LibraryBody({ view }: { view: LibraryView }) {
   return <PlaceRows key={view} view={view} />;
 }
 
+/** The length of the longest name, or of the longest line below a name. */
+const longestName = (places: FoundPlace[]) =>
+  places.reduce(
+    (longest, each) =>
+      each.kind === "album" ? longest : Math.max(longest, each.item.name.length, each.item.facts.length),
+    0,
+  );
+
 function PlaceRows({ view }: { view: LibraryView }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (box.current) box.current.scrollTop = view.scrollTop;
   }, []);
+  const isOfArtists = view.place.id !== "albums";
   return (
     <div
-      class="rows library-rows"
+      class={`rows library-rows ${isOfArtists ? "artists" : ""}`}
+      style={isOfArtists ? { "--longest-name": longestName(view.content.value.places ?? []) } : undefined}
       data-rows
       tabIndex={-1}
       ref={box}

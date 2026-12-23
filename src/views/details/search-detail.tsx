@@ -7,7 +7,7 @@ import { texts } from "../../texts/en.ts";
 import { SEARCH_KINDS, type SearchKind } from "../../youtube/search.ts";
 import type { Found, PlaylistInfo } from "../../youtube/types.ts";
 import { Choices } from "../common.tsx";
-import { FoundPlaceRow, idOfPlace, PlaceRow, SongRow } from "../small-rows.tsx";
+import { FoundRows, PlaceRow, SongRow } from "../small-rows.tsx";
 import { Group, Waiting } from "./details-pane.tsx";
 
 const ALL = "all";
@@ -144,7 +144,7 @@ function FoundOfAllKinds({ typed, ownSongs, hasOwn, choose }: FoundProps & { cho
   return (
     <>
       <Group title={texts.bestResult} />
-      <FoundRows typed={typed} found={[best]} />
+      <FoundRows source={texts.searchSource(typed)} found={[best]} />
       {SEARCH_KINDS.map((kind) => {
         const ofKind = others.filter((each) => each.kind === kind).slice(0, FEW);
         if (!ofKind.length) return null;
@@ -155,7 +155,7 @@ function FoundOfAllKinds({ typed, ownSongs, hasOwn, choose }: FoundProps & { cho
                 {texts.moreResults}
               </button>
             </Group>
-            <FoundRows typed={typed} found={ofKind} />
+            <FoundRows source={texts.searchSource(typed)} found={ofKind} />
           </Fragment>
         );
       })}
@@ -175,7 +175,7 @@ function FoundOfKind({ typed, kind, ownSongs, hasOwn }: FoundProps & { kind: Sea
   return (
     <>
       <Group title={GROUP_TITLES[kind]} />
-      <FoundRows typed={typed} found={others} />
+      <FoundRows source={texts.searchSource(typed)} found={others} />
       {next && (
         <div class="actions more">
           <button type="button" class="pill" onClick={() => search.more(typed, kind)}>
@@ -185,26 +185,4 @@ function FoundOfKind({ typed, kind, ownSongs, hasOwn }: FoundProps & { kind: Sea
       )}
     </>
   );
-}
-
-/** Rows of results. A song plays with the songs of the same rows after it. */
-function FoundRows({ typed, found }: { typed: string; found: Found[] }) {
-  const { playSongs } = useApp();
-  const songs = found.flatMap((each) => ("song" in each ? [each.song] : []));
-  return found.map((each) => {
-    if ("song" in each) {
-      const { song, facts, kind } = each;
-      return (
-        <SongRow
-          key={`${kind} ${song.videoId}`}
-          song={song}
-          hasCover
-          hasArtists={kind === "song"}
-          note={kind === "video" ? facts : undefined}
-          play={() => playSongs(songs, songs.indexOf(song), texts.searchSource(typed))}
-        />
-      );
-    }
-    return <FoundPlaceRow key={idOfPlace(each)} found={each} />;
-  });
 }

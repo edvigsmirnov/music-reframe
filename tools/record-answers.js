@@ -1,6 +1,6 @@
 // Paste into the console of a signed-in music.youtube.com tab. It only reads. It saves the shape of the answers for the
-// library (playlists, songs, albums, artists, history), one own playlist, Liked Music, one artist and the account menu to
-// music-reframe-answers.json. Every name, title, address and id is replaced before the file is written.
+// library (playlists, songs, albums, artists, history), one own playlist, Liked Music, one artist, the home page, a liked
+// song's lyrics, credits and related songs, and the account menu to music-reframe-answers.json. Every name, title, address and id is replaced before the file is written.
 (async () => {
   const app = document.querySelector("ytmusic-app");
   const read = async (path, body) => app.networkManager.fetch(path, body);
@@ -124,6 +124,19 @@
   }
   const artistId = JSON.stringify(answers.followedArtists).match(/"browseId":"((?:MPLA)?UC[\w-]+)"/)?.[1];
   if (artistId) answers.followedArtist = await read("/browse", { browseId: artistId.replace("MPLA", "") });
+  answers.home = await read("/browse", { browseId: "FEmusic_home" });
+  const homeNext = nextToken(answers.home);
+  if (homeNext) answers.homeNext = await read("/browse", { continuation: homeNext });
+  const videoId = JSON.stringify(answers.likedMusic).match(/"videoId":"([\w-]{11})"/)?.[1];
+  if (videoId) {
+    answers.songNext = await read("/next", { videoId, isAudioOnly: true });
+    const tabs = JSON.stringify(answers.songNext);
+    for (const [name, prefix] of Object.entries({ lyrics: "MPLY", related: "MPTR" })) {
+      const browseId = tabs.match(new RegExp(`"browseId":"(${prefix}[^"]+)"`))?.[1];
+      if (browseId) answers[name] = await read("/browse", { browseId });
+    }
+    answers.credits = await read("/browse", { browseId: `MPTC${videoId}` });
+  }
   answers.accountMenu = await read("/account/account_menu", {});
 
   const describe = (name) => {

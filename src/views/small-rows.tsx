@@ -4,11 +4,12 @@ import { clock } from "../rules/clock.ts";
 import type { MusicPlace } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
 import { texts } from "../texts/en.ts";
-import type { FoundPlace, Song } from "../youtube/types.ts";
+import type { Found, FoundPlace, Song } from "../youtube/types.ts";
 import { Cover, Cut, IconButton } from "./common.tsx";
 import { Icon } from "./icon.tsx";
 import { ArtistLinks, isOnControl, namesOf } from "./links.tsx";
 import { useMenus } from "./menus.ts";
+import { FollowButton } from "./reaction-buttons.tsx";
 
 /** Moves the focus along with a click, so the arrow keys go on from the clicked row. */
 export const focusRow = (event: MouseEvent) => {
@@ -31,7 +32,7 @@ type SongRowProps = {
 
 /** A song in the right column. A double click plays it. */
 export function SongRow({ song, play, track, hasCover, hasArtists, note, isCompared = true, top }: SongRowProps) {
-  const { player, presence } = useApp();
+  const { player, presence, queueActions, dragging } = useApp();
   const { openSongMenu } = useMenus();
   const isPlaying = useComputed(() => player.song.value?.videoId === song.videoId).value;
   const songPresence = isCompared ? presence.value(song) : null;
@@ -42,6 +43,8 @@ export function SongRow({ song, play, track, hasCover, hasArtists, note, isCompa
       tabIndex={-1}
       data-row="song"
       style={top === undefined ? undefined : { top: `${top}px` }}
+      draggable={song.isAvailable}
+      onDragStart={(event) => dragging.start(event, { songs: [song], queuePlace: null })}
       onMouseDown={focusRow}
       onDblClick={(event) => !isOnControl(event) && play()}
       onContextMenu={(event) => openSongMenu(event, song, play)}
@@ -67,6 +70,16 @@ export function SongRow({ song, play, track, hasCover, hasArtists, note, isCompa
           {texts.otherVersion}
         </span>
       )}
+      <button
+        type="button"
+        class="hover-action"
+        tabIndex={-1}
+        title={texts.playNext}
+        aria-label={texts.playNext}
+        onClick={() => queueActions.add([song], "next")}
+      >
+        <Icon name="playNext" />
+      </button>
       <PlayButton title={song.title} play={play} />
       <span class="side">{song.seconds !== null && clock(song.seconds)}</span>
     </div>
@@ -93,10 +106,12 @@ type PlaceRowProps = {
   facts: string;
   /** Stands before the cover, such as the button that unfolds a release. */
   before?: ComponentChildren;
+  /** Stands at the end of the row, such as a date. */
+  after?: ComponentChildren;
 };
 
 /** An album, an artist or a playlist. A click opens it, a double click plays it. */
-export function PlaceRow({ place, title, cover, facts, before }: PlaceRowProps) {
+export function PlaceRow({ place, title, cover, facts, before, after }: PlaceRowProps) {
   const { openList, openDetail, playPlace } = useApp();
   const { openPlaceMenu } = useMenus();
   const open = () => (place.kind === "playlist" ? openList(place) : openDetail(place));
@@ -117,7 +132,9 @@ export function PlaceRow({ place, title, cover, facts, before }: PlaceRowProps) 
         <Cut text={title} />
         <div class="side cut">{facts || "\u00a0"}</div>
       </span>
+      {place.kind === "artist" && <FollowButton key={place.id} id={place.id} name={title} />}
       <PlayButton title={title} play={() => playPlace(place)} />
+      {after}
     </div>
   );
 }
@@ -135,6 +152,35 @@ export function FoundPlaceRow({ found }: { found: FoundPlace }) {
 
 export const idOfPlace = (found: FoundPlace) => (found.kind === "album" ? found.album.id : found.item.id);
 
+type FoundRowsProps = {
+  /** Names the songs in the queue. */
+  source: string;
+  found: Found[];
+  /** For narrow rows: the artists of a song stand below its title. */
+  hasArtistsBelow?: boolean;
+};
+
+/** Mixed rows. A song plays with the songs of the same rows after it. */
+export function FoundRows({ source, found, hasArtistsBelow = false }: FoundRowsProps) {
+  const { playSongs } = useApp();
+  const songs = found.flatMap((each) => ("song" in each ? [each.song] : []));
+  return found.map((each) => {
+    if (!("song" in each)) return <FoundPlaceRow key={idOfPlace(each)} found={each} />;
+    const { song, facts, kind } = each;
+    const artistsBelow = hasArtistsBelow && <ArtistLinks artists={song.artists} />;
+    return (
+      <SongRow
+        key={`${kind} ${song.videoId}`}
+        song={song}
+        hasCover
+        hasArtists={kind === "song" && !hasArtistsBelow}
+        note={kind === "video" ? facts : artistsBelow}
+        play={() => playSongs(songs, songs.indexOf(song), source)}
+      />
+    );
+  });
+}
+
 type CardProps = { title: string; cover: string | null; facts: ComponentChildren; isRound?: boolean };
 
 /** The head of an opened album, artist or playlist. */
@@ -148,9 +194,9 @@ export const Card = ({ title, cover, facts, isRound }: CardProps) => (
   </div>
 );
 
-/** Play and the menu, below the head of an opened album, artist or playlist. */
+/** Play, shuffle and the menu, below the head of an opened album, artist or playlist. */
 export function PlaceActions({ place, title, isEmpty }: { place: MusicPlace; title: string; isEmpty?: boolean }) {
-  const { playPlace } = useApp();
+  const { playPlace, shufflePlace, queueActions } = useApp();
   const { openPlaceMenu } = useMenus();
   return (
     <div class="actions">
@@ -158,6 +204,15 @@ export function PlaceActions({ place, title, isEmpty }: { place: MusicPlace; tit
         <Icon name="play" />
         {texts.play}
       </button>
+      <button type="button" class="pill" disabled={isEmpty} onClick={() => shufflePlace(place)}>
+        {texts.shuffle}
+      </button>
+      {place.kind === "artist" && (
+        <button type="button" class="pill" onClick={() => queueActions.startRadio(place, title)}>
+          {texts.radio}
+        </button>
+      )}
+      {place.kind === "artist" && <FollowButton key={place.id} id={place.id} name={title} />}
       <IconButton
         icon="more"
         label={texts.menuOf(place.kind)}

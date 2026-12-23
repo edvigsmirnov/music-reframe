@@ -16,7 +16,13 @@ export type LibraryState = {
 const NOTHING_YET: LibraryState = { places: null, isComplete: false, problem: null };
 
 type StoredSection = { places: FoundPlace[]; readAt: number };
-type Known = { state: Signal<LibraryState>; readAt: number | null; reading?: Promise<void> };
+type Known = {
+  state: Signal<LibraryState>;
+  readAt: number | null;
+  reading?: Promise<void>;
+  /** Whether the list changed since the last reading began, so its answers may be older than the change. */
+  hasChanged?: boolean;
+};
 
 /** The albums and artists of the library: the stored copy at once, a fresh one after five minutes. */
 export class LibraryPlaces {
@@ -48,6 +54,15 @@ export class LibraryPlaces {
     if (!isFresh || known.state.value.problem) await this.read(section);
   }
 
+  /** Leaves the list as it is on screen, but the next opening reads it again. */
+  async expire(section: GroupSection): Promise<void> {
+    const known = this.#get(section);
+    known.readAt = 0;
+    known.hasChanged = true;
+    const { places, isComplete } = known.state.value;
+    if (places && isComplete) await this.#shelf.writeCopy(section, { places, readAt: 0 });
+  }
+
   read(section: GroupSection): Promise<void> {
     const known = this.#get(section);
     known.reading ??= this.#read(section, known).finally(() => {
@@ -59,6 +74,7 @@ export class LibraryPlaces {
   async #read(section: GroupSection, known: Known) {
     // A complete list stays on screen until the fresh one is complete; without one the parts show as they arrive.
     const showsParts = !known.state.value.isComplete;
+    known.hasChanged = false;
     try {
       let page = await this.#youtube.libraryPlaces(LIBRARY_PAGES[section].browseId);
       let places = page.items;
@@ -67,7 +83,7 @@ export class LibraryPlaces {
         page = await this.#youtube.moreLibraryPlaces(page.next);
         places = [...places, ...page.items];
       }
-      known.readAt = this.#now();
+      known.readAt = known.hasChanged ? 0 : this.#now();
       known.state.value = { places, isComplete: true, problem: null };
       await this.#shelf.writeCopy(section, { places, readAt: known.readAt });
     } catch (error) {

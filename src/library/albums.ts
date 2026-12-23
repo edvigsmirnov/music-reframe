@@ -1,6 +1,7 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { type RecordStore, Shelf } from "../storage/storage.ts";
 import type { Album } from "../youtube/types.ts";
+import { withoutLike } from "./without-like.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
 const REQUESTS_AT_ONCE = 4;
@@ -28,7 +29,7 @@ export class Albums {
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#shelf = new Shelf(store, `${accountKey}/album/`, 2);
+    this.#shelf = new Shelf(store, `${accountKey}/album/`, 5);
     this.#now = now;
   }
 
@@ -66,7 +67,9 @@ export class Albums {
     const unasked = ids.filter((id) => !this.#asked.has(id));
     for (const id of unasked) this.#asked.add(id);
     const stored = await this.#shelf.readMany(unasked);
-    for (const [id, album] of stored) this.#get(id).value = { album, problem: null };
+    for (const [id, album] of stored) {
+      this.#get(id).value = { album: { ...album, songs: album.songs.map(withoutLike) }, problem: null };
+    }
   }
 
   #isKnown(id: string): boolean {

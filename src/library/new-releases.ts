@@ -1,0 +1,241 @@
+import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
+import { type Day, dayAt, daysBefore, yearBefore, yearOf } from "../rules/days.ts";
+import { type RecordStore, Shelf } from "../storage/storage.ts";
+import type { Album, AlbumInfo } from "../youtube/types.ts";
+import type { Albums } from "./albums.ts";
+import type { Follows } from "./follows.ts";
+import type { LibraryPlaces } from "./library-places.ts";
+import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
+
+const DAY_MS = 24 * 60 * 60_000;
+const ARTISTS_AT_ONCE = 2;
+/** From an artist read for the first time, only releases of the last days count as new to the user. */
+const NEW_AT_FIRST_DAYS = 14;
+
+export type Release = {
+  album: AlbumInfo;
+  day: Day;
+  /** The artists whose pages list it. */
+  artistIds: string[];
+  isSeen: boolean;
+};
+type StoredReleases = {
+  releases: Release[];
+  /** When the page of each artist was last asked for, also when it could not be read. */
+  readAt: Record<string, number>;
+  /** The artists whose releases could all be read once. */
+  knownArtistIds: string[];
+};
+
+export type ReadingProgress = { done: number; total: number };
+
+/** What the followed artists released in the last twelve months. The page of each artist is read once a day. */
+export class NewReleases {
+  /** The newest first. */
+  readonly releases: ReadonlySignal<Release[]>;
+  readonly unseen: ReadonlySignal<Release[]>;
+  /** How far the reading is; null while nothing is read. */
+  readonly progress: ReadonlySignal<ReadingProgress | null>;
+  readonly problem: ReadonlySignal<Problem | null>;
+  /** When an artist was last read; null before the first time. */
+  readonly lastReadAt: ReadonlySignal<number | null>;
+  #stored = signal<StoredReleases>({ releases: [], readAt: {}, knownArtistIds: [] });
+  #progress = signal<ReadingProgress | null>(null);
+  #problem = signal<Problem | null>(null);
+  #loading: Promise<void> | undefined;
+  #reading: Promise<void> | undefined;
+  #isAskedAgain = false;
+  #youtube: YouTubeMusic;
+  #albums: Albums;
+  #library: LibraryPlaces;
+  #follows: Follows;
+  #shelf: Shelf<StoredReleases>;
+  #now: () => number;
+
+  constructor(
+    parts: { youtube: YouTubeMusic; albums: Albums; library: LibraryPlaces; follows: Follows },
+    store: RecordStore,
+    accountKey: string,
+    now: () => number = Date.now,
+  ) {
+    this.#youtube = parts.youtube;
+    this.#albums = parts.albums;
+    this.#library = parts.library;
+    this.#follows = parts.follows;
+    this.#shelf = new Shelf(store, `${accountKey}/`, 2);
+    this.#now = now;
+    this.progress = this.#progress;
+    this.problem = this.#problem;
+    this.releases = computed(() => {
+      const firstDay = yearBefore(this.#today());
+      return this.#stored.value.releases
+        .filter(({ day, artistIds }) => day >= firstDay && artistIds.some((id) => this.#follows.isFollowed(id)))
+        .toSorted((a, b) => b.day.localeCompare(a.day) || a.album.title.localeCompare(b.album.title));
+    });
+    this.unseen = computed(() => this.releases.value.filter(({ isSeen }) => !isSeen));
+    this.lastReadAt = computed(() => {
+      const times = Object.values(this.#stored.value.readAt);
+      return times.length ? Math.max(...times) : null;
+    });
+  }
+
+  /** Reads the followed artists that were not read within a day, or all of them. */
+  read({ isForAll = false } = {}): Promise<void> {
+    if (this.#reading) this.#isAskedAgain = true;
+    this.#reading ??= this.#readInTurn(isForAll).finally(() => {
+      this.#reading = undefined;
+    });
+    return this.#reading;
+  }
+
+  async markSeen(): Promise<void> {
+    if (!this.unseen.value.length) return;
+    const stored = this.#stored.value;
+    await this.#keep({ ...stored, releases: stored.releases.map((release) => ({ ...release, isSeen: true })) });
+  }
+
+  #today(): Day {
+    return dayAt(this.#now());
+  }
+
+  async #readInTurn(isForAll: boolean) {
+    await this.#read(isForAll);
+    // An artist followed during a reading is not part of it.
+    while (this.#isAskedAgain) {
+      this.#isAskedAgain = false;
+      await this.#read(false);
+    }
+  }
+
+  async #read(isForAll: boolean) {
+    this.#loading ??= this.#shelf.read("new-releases").then((stored) => {
+      if (stored) this.#stored.value = stored;
+    });
+    await this.#loading;
+    await this.#library.open("followed");
+    const { places, problem } = this.#library.section("followed").value;
+    if (!places) {
+      this.#problem.value = problem;
+      return;
+    }
+    const followed = places
+      .flatMap((each) => (each.kind === "album" ? [] : [each.item.id]))
+      .filter((id) => this.#follows.isFollowed(id));
+    const { readAt } = this.#stored.value;
+    const due = followed.filter((id) => isForAll || this.#now() - (readAt[id] ?? 0) >= DAY_MS);
+    this.#progress.value = { done: 0, total: due.length };
+    const total = due.length;
+    const problems: Problem[] = [];
+    const work = async () => {
+      // An artist that YouTube Music does not answer for ends the reading; the others wait for the next one.
+      for (let id = due.shift(); id && !problems.includes("unreachable"); id = due.shift()) {
+        const problem = await this.#readArtist(id);
+        if (problem) problems.push(problem);
+        this.#progress.value = { done: (this.#progress.value?.done ?? 0) + 1, total };
+      }
+    };
+    await Promise.all(Array.from({ length: ARTISTS_AT_ONCE }, work));
+    batch(() => {
+      this.#progress.value = null;
+      if (problems.includes("unreachable")) this.#problem.value = "unreachable";
+      // Some followed channels have no page of an artist, which says nothing about the others.
+      else this.#problem.value = total > 0 && problems.length === total ? "changed" : null;
+    });
+  }
+
+  /** Adds what the page of the artist lists and is not known yet. Gives the reason when it could not be read. */
+  async #readArtist(artistId: string): Promise<Problem | null> {
+    try {
+      const page = await this.#youtube.artist(artistId);
+      const firstYear = yearOf(yearBefore(this.#today()));
+      const isFirstTime = !this.#stored.value.knownArtistIds.includes(artistId);
+      let isWhole = true;
+      const listed = new Map<string, Release>();
+      for (const { id, year } of page.releases) {
+        if (year !== null && year < firstYear) continue;
+        const known = this.#stored.value.releases.find(({ album }) => album.id === id);
+        const release = known ?? (await this.#date(id, isFirstTime));
+        if (release) listed.set(id, release);
+        else isWhole = false;
+      }
+      await this.#add(artistId, listed, isWhole);
+      return null;
+    } catch (error) {
+      console.error(`Music ReFrame could not read the releases of the artist ${artistId}:`, error);
+      const problem = problemOf(error);
+      if (problem === "changed") await this.#add(artistId, new Map(), false);
+      return problem;
+    }
+  }
+
+  /** Joined with what is stored by now, since two artists are read at a time and can share a release. */
+  async #add(artistId: string, listed: Map<string, Release>, isWhole: boolean) {
+    await this.#keep(
+      join(this.#stored.value, {
+        releases: [...listed.values()].map((release) => ({ ...release, artistIds: [artistId] })),
+        readAt: { [artistId]: this.#now() },
+        knownArtistIds: isWhole ? [artistId] : [],
+      }),
+    );
+  }
+
+  /** Null for an album that cannot be read; it is tried again a day later. */
+  async #date(albumId: string, isFirstTime: boolean): Promise<Release | null> {
+    await this.#albums.open(albumId);
+    const { album, problem } = this.#albums.album(albumId).value;
+    if (!album) {
+      if (problem === "unreachable") throw new Error(`no answer for the album ${albumId}`);
+      return null;
+    }
+    const { songs, playlistId, ...info } = album;
+    const today = this.#today();
+    const day = (await this.#publishDay(album)) ?? (album.year === yearOf(today) ? today : `${album.year}-01-01`);
+    const isSeen = isFirstTime && daysBefore(today, day) > NEW_AT_FIRST_DAYS;
+    return { album: info, day, artistIds: [], isSeen };
+  }
+
+  /** Songs published ahead of their album are older than it, so the newest of three songs dates the album. */
+  async #publishDay({ songs }: Album): Promise<Day | null> {
+    const chosen = new Set([songs[0], songs[Math.floor(songs.length / 2)], songs.at(-1)]);
+    const days = await Promise.all(
+      [...chosen].map(async (song) => {
+        if (!song) return null;
+        return this.#youtube.publishDay(song.videoId).catch((error) => {
+          if (problemOf(error) === "unreachable") throw error;
+          return null;
+        });
+      }),
+    );
+    return (
+      days
+        .filter((day) => day !== null)
+        .toSorted()
+        .at(-1) ?? null
+    );
+  }
+
+  async #keep(stored: StoredReleases) {
+    this.#stored.value = stored;
+    // Another tab can have stored what was seen or read there.
+    const other = await this.#shelf.read("new-releases");
+    const { releases, ...rest } = other ? join(this.#stored.value, other) : this.#stored.value;
+    const firstYear = yearOf(yearBefore(this.#today()));
+    const recent = releases.filter(({ album, day }) => (album.year ?? yearOf(day)) >= firstYear);
+    this.#stored.value = { releases: recent, ...rest };
+    await this.#shelf.writeCopy("new-releases", this.#stored.value);
+  }
+}
+
+/** Each release once, with the artists of both sides, and seen when one of them says so. */
+function join(one: StoredReleases, other: StoredReleases): StoredReleases {
+  const releases = new Map(one.releases.map((release) => [release.album.id, release]));
+  for (const release of other.releases) {
+    const known = releases.get(release.album.id) ?? release;
+    const artistIds = [...new Set([...known.artistIds, ...release.artistIds])];
+    releases.set(release.album.id, { ...known, artistIds, isSeen: known.isSeen || release.isSeen });
+  }
+  const readAt = { ...one.readAt };
+  for (const [id, time] of Object.entries(other.readAt)) readAt[id] = Math.max(time, readAt[id] ?? 0);
+  const knownArtistIds = [...new Set([...one.knownArtistIds, ...other.knownArtistIds])];
+  return { releases: [...releases.values()], readAt, knownArtistIds };
+}

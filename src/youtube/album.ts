@@ -1,19 +1,41 @@
-import { list, need, part, picture, runsText, text } from "./answer.ts";
-import { readArtists, readEntry } from "./song.ts";
+import { findPart, list, need, part, picture, runsText, text } from "./answer.ts";
+import { RECORDING, readArtists, readEntry, VIDEO_TYPE } from "./song.ts";
 import type { Album, Song } from "./types.ts";
 
 const COLUMNS = ["contents", "twoColumnBrowseResultsRenderer"];
 
+function readRows(answer: unknown): unknown[] {
+  const sections = list(answer, ...COLUMNS, "secondaryContents", "sectionListRenderer", "contents");
+  const shelf = sections.map((section) => part(section, "musicShelfRenderer")).find(Boolean);
+  return list(need(shelf, "the songs of an album"), "contents");
+}
+
+/** Whether the page names music videos in place of the album's recordings, as it does for most well-known songs. */
+export function namesVideos(answer: unknown): boolean {
+  const kinds = readRows(answer).map((row) => {
+    const playButton = part(row, "musicResponsiveListItemRenderer", "overlay");
+    return text(findPart(playButton, "watchEndpoint"), ...VIDEO_TYPE);
+  });
+  return kinds.some((kind) => kind !== null && kind !== RECORDING);
+}
+
+/** The album with the recordings its own playlist names; a song that does not stand there at its place stays. */
+export function withRecordings(album: Album, recordings: Song[]): Album {
+  const songs = album.songs.map((song, index) => {
+    const recording = recordings[index];
+    if (recording?.title !== song.title || !recording.isAvailable) return song;
+    const { videoId, seconds, like, isAvailable } = recording;
+    return { ...song, videoId, seconds, like, isAvailable };
+  });
+  return { ...album, songs };
+}
+
 export function readAlbum(answer: unknown, id: string): Album {
   const top = list(answer, ...COLUMNS, "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents")[0];
   const head = need(part(top, "musicResponsiveHeaderRenderer"), "the head of an album");
-  const sections = list(answer, ...COLUMNS, "secondaryContents", "sectionListRenderer", "contents");
-  const shelf = need(
-    sections.map((section) => part(section, "musicShelfRenderer")).find(Boolean),
-    "the songs of an album",
-  );
   // The line below the name reads "Album • 2019".
   const facts = list(head, "subtitle", "runs").map((run) => text(run, "text") ?? "");
+  const playlistId = text(findPart(head, "watchPlaylistEndpoint"), "playlistId");
   const album = {
     id,
     title: need(runsText(part(head, "title")), "the title of an album"),
@@ -21,8 +43,9 @@ export function readAlbum(answer: unknown, id: string): Album {
     kind: facts.find((fact) => !isYear(fact) && fact.trim() !== "•") ?? null,
     artists: readArtists(list(head, "straplineTextOne", "runs")),
     year: readYear(facts),
+    playlistId: playlistId?.startsWith("OLAK5uy_") ? playlistId : null,
   };
-  return { ...album, songs: list(shelf, "contents").map((row, index) => readTrack(row, index, album)) };
+  return { ...album, songs: readRows(answer).map((row, index) => readTrack(row, index, album)) };
 }
 
 const isYear = (text: string) => /^\d{4}$/.test(text);

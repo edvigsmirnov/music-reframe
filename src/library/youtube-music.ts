@@ -2,11 +2,19 @@ import type { PageLink } from "../page-link.ts";
 import type { RequestPath } from "../shared/messages.ts";
 import { readAccount } from "../youtube/account.ts";
 import { readBrowseId } from "../youtube/address.ts";
-import { readAlbum } from "../youtube/album.ts";
+import { namesVideos, readAlbum, withRecordings } from "../youtube/album.ts";
 import { UnreadableAnswer } from "../youtube/answer.ts";
 import { readArtist, readReleases } from "../youtube/artist.ts";
 import { readLibraryPlaces, readPlaylistList } from "../youtube/library.ts";
-import { type PlaylistStart, readLibrarySongs, readMoreSongs, readPlaylist } from "../youtube/playlist.ts";
+import {
+  type PlaylistStart,
+  readLibrarySongs,
+  readMoreSongs,
+  readPlaylist,
+  readPlaylistSongs,
+} from "../youtube/playlist.ts";
+import { readRadio } from "../youtube/queue.ts";
+import { readPublishDay } from "../youtube/release-date.ts";
 import {
   readMoreFound,
   readSearch,
@@ -16,6 +24,16 @@ import {
   type SearchKind,
   type Suggestions,
 } from "../youtube/search.ts";
+import { type MoodGroup, readHome, readMoods, readShelves, type Shelf } from "../youtube/shelves.ts";
+import {
+  type Credit,
+  type Lyrics,
+  readCredits,
+  readLyrics,
+  readRelated,
+  readSongPages,
+  type SongPages,
+} from "../youtube/song-details.ts";
 import type {
   Account,
   Album,
@@ -24,15 +42,22 @@ import type {
   Entry,
   Found,
   FoundPlace,
+  Like,
   MoreList,
   Page,
   PlaylistInfo,
+  RadioStart,
+  Song,
 } from "../youtube/types.ts";
 
 /** Why something could not be read: YouTube changed the form of its answers, or no answer came. */
 export type Problem = "changed" | "unreachable";
 
 export const problemOf = (error: unknown): Problem => (error instanceof UnreadableAnswer ? "changed" : "unreachable");
+
+const LIKE_PATHS = { like: "/like/like", dislike: "/like/dislike", none: "/like/removelike" } as const;
+/** Asks for songs without videos in between, as the page's own radios do. */
+const RADIO_PARAMS = "wAEB";
 
 /** Asks YouTube Music for lists and reads the answers. */
 export class YouTubeMusic {
@@ -74,7 +99,26 @@ export class YouTubeMusic {
   }
 
   async album(id: string): Promise<Album> {
-    return readAlbum(await this.#browse({ browseId: id }), id);
+    const answer = await this.#browse({ browseId: id });
+    const album = readAlbum(answer, id);
+    if (!album.playlistId || !namesVideos(answer)) return album;
+    try {
+      const { items, next } = readPlaylistSongs(await this.#browse({ browseId: `VL${album.playlistId}` }));
+      for (let token = next; token; ) {
+        const page = await this.moreSongs(token, items.length);
+        items.push(...page.items);
+        token = page.next;
+      }
+      return withRecordings(
+        album,
+        items.map(({ song }) => song),
+      );
+    } catch (error) {
+      // Without an answer the whole album is asked for again, since it is kept for good.
+      if (!(error instanceof UnreadableAnswer)) throw error;
+      console.error("Music ReFrame plays the videos of an album in place of its recordings:", error);
+      return album;
+    }
   }
 
   async artist(id: string): Promise<Artist> {
@@ -99,6 +143,66 @@ export class YouTubeMusic {
 
   async suggestions(typed: string): Promise<Suggestions> {
     return readSuggestions(await this.#ask("/music/get_search_suggestions", { input: typed }));
+  }
+
+  async songPages(videoId: string): Promise<SongPages> {
+    return readSongPages(await this.#ask("/next", { videoId, isAudioOnly: true }));
+  }
+
+  /** Null when the page says that there are none. */
+  async lyrics(page: string): Promise<Lyrics | null> {
+    return readLyrics(await this.#browse({ browseId: page }));
+  }
+
+  async related(page: string): Promise<Shelf[]> {
+    return readRelated(await this.#browse({ browseId: page }));
+  }
+
+  async credits(videoId: string): Promise<Credit[]> {
+    return readCredits(await this.#browse({ browseId: `MPTC${videoId}` }));
+  }
+
+  async radio(start: RadioStart): Promise<Page<Song>> {
+    return readRadio(await this.#ask("/next", { ...start, params: RADIO_PARAMS }));
+  }
+
+  async moreRadio(start: RadioStart, next: string): Promise<Page<Song>> {
+    return readRadio(await this.#ask("/next", { ...start, params: RADIO_PARAMS, continuation: next }));
+  }
+
+  async home(): Promise<Page<Shelf>> {
+    return readHome(await this.#browse({ browseId: "FEmusic_home" }));
+  }
+
+  async moreHome(next: string): Promise<Page<Shelf>> {
+    return readHome(await this.#browse({ continuation: next }));
+  }
+
+  async charts(): Promise<Shelf[]> {
+    return readShelves(await this.#browse({ browseId: "FEmusic_charts" }), "the charts");
+  }
+
+  async moods(): Promise<MoodGroup[]> {
+    return readMoods(await this.#browse({ browseId: "FEmusic_moods_and_genres" }));
+  }
+
+  /** The playlists of a mood or genre. */
+  async mood(params: string): Promise<Shelf[]> {
+    const answer = await this.#browse({ browseId: "FEmusic_moods_and_genres_category", params });
+    return readShelves(answer, "the playlists of a mood");
+  }
+
+  /** The day YouTube published a song, such as "2026-12-17"; null when it does not say. */
+  async publishDay(videoId: string): Promise<string | null> {
+    return readPublishDay(await this.#ask("/player", { videoId }));
+  }
+
+  async setLike(videoId: string, like: Like): Promise<void> {
+    await this.#ask(LIKE_PATHS[like], { target: { videoId } });
+  }
+
+  async setFollowed(channelId: string, isFollowed: boolean): Promise<void> {
+    await this.#ask(isFollowed ? "/subscription/subscribe" : "/subscription/unsubscribe", { channelIds: [channelId] });
   }
 
   /** Null when nobody is signed in. */

@@ -1,6 +1,7 @@
 import { useSignal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { matches } from "../rules/matching.ts";
-import { isSamePlace, type MusicPlace } from "../rules/places.ts";
+import { isSamePlace, type MusicPlace, type Place } from "../rules/places.ts";
 import { PLAYLIST_ORDERS } from "../rules/playlist-order.ts";
 import { useApp } from "../state/app.ts";
 import { texts } from "../texts/en.ts";
@@ -15,7 +16,7 @@ export function Sidebar() {
   const { settings, isSignedIn } = useApp();
   return (
     <nav class="sidebar" aria-label={texts.library}>
-      {isSignedIn && <LibraryButton />}
+      {isSignedIn && <Places />}
       {isSignedIn && <PlaylistList />}
       <VideoTile />
       <Resizer side="left" width={settings.sidebarWidthPx} />
@@ -23,22 +24,45 @@ export function Sidebar() {
   );
 }
 
-/** Leads to the songs, albums and artists of the library and to the history. */
-function LibraryButton() {
-  const { lists, player, openList } = useApp();
-  const isOpen = lists.view.value?.place.kind === "library";
+const RECOMMENDED = { kind: "page", id: "recommended" } as const;
+const RELEASES = { kind: "page", id: "releases" } as const;
+
+/** Leads to the pages, and to the songs, albums and artists of the library. */
+function Places() {
+  const { lists, player, newReleases } = useApp();
+  const isLibraryOpen = lists.view.value?.place.kind === "library";
+  const newCount = newReleases.unseen.value.length;
   return (
     <div class="places">
-      <button
-        type="button"
-        class={`playlist ${isOpen ? "open" : ""}`}
-        aria-current={isOpen}
-        onClick={() => openList({ kind: "library", id: "songs" })}
-      >
-        <Cut text={texts.library} kind="title" />
+      <PlaceButton place={RECOMMENDED} title={texts.pages.recommended} isOpen={lists.isOpen(RECOMMENDED)} />
+      <PlaceButton place={RELEASES} title={texts.pages.releases} isOpen={lists.isOpen(RELEASES)}>
+        {newCount > 0 && (
+          <span class="new" title={texts.newReleaseCount(newCount)}>
+            {newCount}
+          </span>
+        )}
+      </PlaceButton>
+      <PlaceButton place={{ kind: "library", id: "songs" }} title={texts.library} isOpen={isLibraryOpen}>
         {player.queue.value?.source?.place?.kind === "library" && <PlayingSign />}
-      </button>
+      </PlaceButton>
     </div>
+  );
+}
+
+type PlaceButtonProps = { place: Place; title: string; isOpen: boolean; children?: ComponentChildren };
+
+function PlaceButton({ place, title, isOpen, children }: PlaceButtonProps) {
+  const { openList } = useApp();
+  return (
+    <button
+      type="button"
+      class={`playlist ${isOpen ? "open" : ""}`}
+      aria-current={isOpen}
+      onClick={() => openList(place)}
+    >
+      <Cut text={title} kind="title" />
+      {children}
+    </button>
   );
 }
 

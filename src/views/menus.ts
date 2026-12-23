@@ -7,7 +7,8 @@ import type { Named, Song } from "../youtube/types.ts";
 
 /** The menus of songs and places, the same wherever they stand. They leave out what is on screen already. */
 export function useMenus() {
-  const { settings, menu, lists, right, openList, openDetail, playPlace, playlists, albums, artists } = useApp();
+  const { settings, menu, lists, right, openList, openDetail, playPlace, shufflePlace, queueActions } = useApp();
+  const { playlists, albums, artists, isSignedIn, reactions, openSong } = useApp();
 
   const isInList = (place: MusicPlace) => lists.isOpen(place);
 
@@ -18,12 +19,35 @@ export function useMenus() {
         : [],
     );
 
+  const reactionsTo = (song: Song): MenuEntry[] => {
+    if (!isSignedIn) return [];
+    const like = reactions.likeOf(song);
+    return [
+      "line",
+      { label: like === "like" ? texts.unlike : texts.like, run: () => reactions.toggleLike(song, "like") },
+      {
+        label: like === "dislike" ? texts.removeDislike : texts.dislike,
+        run: () => reactions.toggleLike(song, "dislike"),
+      },
+    ];
+  };
+
   return {
-    openSongMenu(event: MouseEvent, song: Song, play: () => void) {
+    /** `more` holds what only this place offers, such as leaving the queue. */
+    openSongMenu(event: MouseEvent, song: Song, play: () => void, more: MenuEntry[] = []) {
       menu.open(event, [
         { label: texts.play, run: play },
+        { label: texts.playNext, run: () => queueActions.add([song], "next") },
+        { label: texts.addToQueue, run: () => queueActions.add([song], "end") },
+        { label: texts.startRadio, run: () => queueActions.startRadioOfSong(song) },
+        ...more,
+        ...reactionsTo(song),
+        "line",
         ...linksTo("artist", song.artists),
         ...linksTo("album", song.album ? [song.album] : []),
+        ...(right.isOpen({ kind: "song", id: song.videoId })
+          ? []
+          : [{ label: texts.openSong, run: () => openSong(song) }]),
       ]);
     },
 
@@ -54,7 +78,21 @@ export function useMenus() {
       menu.open(event, [
         { heading: title },
         ...(isPlaylist ? opening : opening.toReversed()),
+        "line",
         { label: texts.play, run: () => playPlace(place) },
+        { label: texts.shuffle, run: () => shufflePlace(place) },
+        { label: texts.playNext, run: () => queueActions.addPlace(place, "next") },
+        { label: texts.addToQueue, run: () => queueActions.addPlace(place, "end") },
+        { label: texts.startRadio, run: () => queueActions.startRadio(place, title) },
+        "line",
+        ...(kind === "artist" && isSignedIn
+          ? [
+              {
+                label: reactions.isFollowed(id) ? texts.unfollow : texts.follow,
+                run: () => reactions.toggleFollowed(id, title),
+              },
+            ]
+          : []),
         ...linksTo("artist", album?.artists ?? []),
         ...(isListed ? [pin] : []),
         { label: texts.readAgain, run: readAgain ?? readPlace },

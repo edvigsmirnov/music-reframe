@@ -1,16 +1,27 @@
-import { type ComponentChildren, createContext, type RefObject } from "preact";
+import { type ComponentChildren, createContext, Fragment, type RefObject } from "preact";
 import { useContext, useLayoutEffect, useRef } from "preact/hooks";
 import type { Problem } from "../../library/youtube-music.ts";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
 import { texts } from "../../texts/en.ts";
+import type { Shelf } from "../../youtube/shelves.ts";
 import { Empty, IconButton } from "../common.tsx";
+import { FoundRows } from "../small-rows.tsx";
 import { AlbumDetail } from "./album-detail.tsx";
 import { ArtistDetail } from "./artist-detail.tsx";
+import { MoodDetail } from "./mood-detail.tsx";
 import { PlaylistDetail } from "./playlist-detail.tsx";
 import { SearchDetail } from "./search-detail.tsx";
+import { SongDetail } from "./song-detail.tsx";
 
-const BODIES = { playlist: PlaylistDetail, album: AlbumDetail, artist: ArtistDetail, search: SearchDetail };
+const BODIES = {
+  playlist: PlaylistDetail,
+  album: AlbumDetail,
+  artist: ArtistDetail,
+  search: SearchDetail,
+  song: SongDetail,
+  mood: MoodDetail,
+};
 
 const ScrollBox = createContext<RefObject<HTMLElement | null> | null>(null);
 
@@ -21,11 +32,15 @@ export function useScrollBox(): RefObject<HTMLElement | null> {
   return box;
 }
 
-/** The upper part of the right column: one opened album, artist, playlist or search. */
+/** The upper part of the right column: what is opened beside the list. */
 export function DetailsPane({ open }: { open: OpenDetail }) {
-  const { right, lists, openList } = useApp();
+  const { right, lists, openList, player, recommendations } = useApp();
   const { kind, id } = open.detail;
-  const isInList = lists.isOpen({ kind, id });
+  /** The same as a place; null for what cannot open in the middle. */
+  const place = kind === "search" || kind === "song" || kind === "mood" ? null : { kind, id };
+  const name = kind === "search" ? id : kind === "mood" ? recommendations.moodName(id) : null;
+  const isInList = place !== null && lists.isOpen(place);
+  const isPlaying = kind === "song" && player.song.value?.videoId === id;
   const pane = useRef<HTMLElement>(null);
   const hadFocus = pane.current?.matches(":focus-within") ?? false;
   // The row with the focus leaves the screen with its detail, and the arrow keys would move the open list instead.
@@ -38,13 +53,11 @@ export function DetailsPane({ open }: { open: OpenDetail }) {
       <div class="section-head">
         <IconButton icon="left" label={texts.backOnRight} onClick={() => right.back()} />
         <span class="trail cut">
-          <b>{texts.kinds[kind]}</b>
-          {kind === "search" && ` · ${id}`}
+          <b>{isPlaying ? texts.playingNow : texts.kinds[kind]}</b>
+          {name && ` · ${name}`}
           {isInList && ` · ${texts.alsoInList}`}
         </span>
-        {kind !== "search" && !isInList && (
-          <IconButton icon="expand" label={texts.openAsList} onClick={() => openList({ kind, id })} />
-        )}
+        {place && !isInList && <IconButton icon="expand" label={texts.openAsList} onClick={() => openList(place)} />}
         <IconButton icon="close" label={texts.closeDetails} onClick={() => right.close()} />
       </div>
       <DetailBody key={open} open={open} />
@@ -96,3 +109,11 @@ export const Group = ({ title, children }: { title: string; children?: Component
     {children}
   </div>
 );
+
+export const Shelves = ({ shelves }: { shelves: Shelf[] }) =>
+  shelves.map(({ title, found }) => (
+    <Fragment key={title}>
+      <Group title={title} />
+      <FoundRows source={title} found={found} />
+    </Fragment>
+  ));

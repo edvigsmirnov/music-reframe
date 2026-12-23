@@ -5,7 +5,7 @@ import type { SongList } from "../library/song-lists.ts";
 import { matches, songText } from "../rules/matching.ts";
 import type { SongPlace } from "../rules/places.ts";
 import { type NumberedEntry, nextSort, type Sort, type SortColumn, sortEntries } from "../rules/sorting.ts";
-import type { Entry } from "../youtube/types.ts";
+import type { Entry, Song } from "../youtube/types.ts";
 
 /** An album that cannot be read counts too, so a sorting does not wait for it for ever. */
 const isAnswered = ({ album, problem }: AlbumState) => album !== null || problem !== null;
@@ -90,6 +90,12 @@ export class ListView {
       this.#anchorId = id;
     }
     this.focusedId.value = id;
+  }
+
+  /** The songs a row stands for: all selected ones when it is one of them, in the order on screen, else its own. */
+  songsWith({ entryId, song }: Entry): Song[] {
+    if (!this.selected.value.has(entryId)) return [song];
+    return this.rows.value.filter(({ entry }) => this.selected.value.has(entry.entryId)).map(({ entry }) => entry.song);
   }
 
   selectAll() {

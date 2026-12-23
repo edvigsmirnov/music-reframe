@@ -19,8 +19,16 @@ It is not made by YouTube or Google.
 - Playlists can be filtered, ordered and pinned to the top.
 - The borders between the columns can be dragged, and the text size can be changed.
 - The library lists its songs, albums and artists, the artists you follow and the history.
-- "Normal page" shows YouTube Music's own page at the same place while the music keeps playing. Likes and changes to
-  playlists are found there.
+- Songs can be dragged into the queue and within it, and "Play next" puts one after the playing song. Shuffle keeps songs
+  of the same artist apart and plays recently heard songs later; plain random order is a setting.
+- A radio starts from a song, an album, an artist or a playlist, and brings more songs as it plays.
+- Songs can be liked and disliked, and artists followed.
+- A song shows its lyrics, credits and related music, and a video its captions.
+- "New releases" lists what the artists you follow released in the last twelve months, by date. It is read once a day.
+- "Recommended" shows the rows of YouTube Music's home page, the charts, and moods and genres. You choose which of them
+  show, and in which order.
+- "Normal page" shows YouTube Music's own page at the same place while the music keeps playing. Changes to playlists are
+  made there.
 
 ## Install
 
@@ -29,7 +37,8 @@ The extension is not in the Chrome Web Store. It needs Chrome 120 or later, and 
 1. In this folder, run `npm install` and then `npm run build`. The extension is then in the folder `dist`.
 2. Open `chrome://extensions` in Chrome and turn on "Developer mode".
 3. Choose "Load unpacked" and select the folder `dist`.
-4. Open <https://music.youtube.com> and sign in there if you want to see your own playlists.
+4. Open <https://music.youtube.com>. Sign in there to see your playlists, your library, "New releases" and "Recommended",
+   and to like songs and follow artists. Search, artists and albums work without a sign-in.
 
 After a later build, press the reload button of Music ReFrame on `chrome://extensions` and reload YouTube Music.
 
@@ -42,9 +51,9 @@ When the interface cannot start, YouTube Music's own page shows with a message. 
 
 ## Data
 
-The extension keeps its settings and a copy of your playlists in this browser, separately for each account. It loads
-lists from YouTube Music and cover pictures from Google's servers, as the page itself does, and sends nothing anywhere
-else. Removing the extension deletes what it stored.
+The extension keeps its settings in this browser, and for each account a copy of the lists it has read and the songs
+played lately. It loads lists from YouTube Music and cover pictures from Google's servers, as the page itself does, and
+sends nothing anywhere else. Removing the extension deletes what it stored.
 
 ## Development
 

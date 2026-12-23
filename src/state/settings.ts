@@ -1,5 +1,9 @@
 import { effect, type Signal, signal } from "@preact/signals";
+import type { SongPart } from "../library/song-details.ts";
+import type { BlockChoice } from "../rules/blocks.ts";
+import { LIKED_MUSIC } from "../rules/places.ts";
 import type { PlaylistOrder } from "../rules/playlist-order.ts";
+import type { ShuffleKind } from "../rules/shuffle.ts";
 import { type RecordStore, Shelf } from "../storage/storage.ts";
 
 export const TEXT_SCALES = [0.8, 0.9, 1, 1.1, 1.2, 1.35];
@@ -9,6 +13,11 @@ type SettingValues = {
   hasCovers: boolean;
   /** Which page shows when YouTube Music opens. */
   startPage: "reframe" | "normal";
+  shuffleKind: ShuffleKind;
+  /** Whether similar songs join when the last song of the queue plays. */
+  isAutoplayOn: boolean;
+  /** What the details of a song show. */
+  songPart: SongPart;
   /** Kinds of lists shown with large rows. */
   largeRowLists: string[];
   /** Widths in pixels; null is the usual one, which follows the window and the text size. */
@@ -21,6 +30,8 @@ type SettingValues = {
   /** Whether the releases of an artist show their songs. */
   areReleasesUnfolded: boolean;
   areNewestReleasesFirst: boolean;
+  /** The blocks of the recommendation page in the user's order; empty until its first reading. */
+  recommendedBlocks: BlockChoice[];
   playlistOrder: PlaylistOrder;
   pinnedPlaylists: string[];
   /** When each playlist was last opened, in milliseconds. */
@@ -31,6 +42,9 @@ const DEFAULTS: SettingValues = {
   textScale: 1,
   hasCovers: true,
   startPage: "reframe",
+  shuffleKind: "spread",
+  isAutoplayOn: false,
+  songPart: "lyrics",
   largeRowLists: [],
   sidebarWidthPx: null,
   rightWidthPx: null,
@@ -38,8 +52,9 @@ const DEFAULTS: SettingValues = {
   isQueueUnfolded: false,
   areReleasesUnfolded: false,
   areNewestReleasesFirst: true,
+  recommendedBlocks: [],
   playlistOrder: "youtube",
-  pinnedPlaylists: ["LM"],
+  pinnedPlaylists: [LIKED_MUSIC],
   playlistOpenedAt: {},
 };
 

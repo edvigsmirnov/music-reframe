@@ -45,7 +45,7 @@ export function readPlaylist(answer: unknown): PlaylistStart {
     privacy: privacy && PRIVACIES.includes(privacy) ? (privacy as Privacy) : null,
     description: runsText(about) ?? "",
     songCount: readSongCount(head),
-    songs: readFirstSongs(answer),
+    songs: readPlaylistSongs(answer),
   };
 }
 
@@ -55,7 +55,8 @@ function readSongCount(head: unknown): number | null {
   return readCount(text(facts.at(-2) ?? facts.at(-1), "text"));
 }
 
-function readFirstSongs(answer: unknown): Page<Entry> {
+/** The first songs alone, since the playlist of an album comes without a head. */
+export function readPlaylistSongs(answer: unknown): Page<Entry> {
   const sections = list(answer, ...COLUMNS, "secondaryContents", "sectionListRenderer", "contents");
   const shelf = sections.map((section) => part(section, "musicPlaylistShelfRenderer")).find(Boolean);
   // An empty playlist has a message in place of the songs.

@@ -47,3 +47,9 @@ html.music-reframe-shown {
   visibility: visible !important;
   z-index: 2 !important;
 }
+
+/* The page fills the box with the cover and cuts off what does not fit. */
+.music-reframe-shown.music-reframe-video ytmusic-player #song-image img {
+  object-fit: contain !important;
+  background: #000 !important;
+}

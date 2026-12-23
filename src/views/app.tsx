@@ -21,14 +21,22 @@ const inPixels = (width: number | null) => (width === null ? undefined : `${widt
 /** A click on a button or a link gives it no focus and ends typing, so Space goes on to play and pause. */
 function keepFocus(event: MouseEvent) {
   const target = event.target as Element;
-  if (!target.closest("button, a")) return;
+  const control = target.closest("button, a");
+  // A link inside a row must let the row be dragged.
+  if (!control || (control.matches("a") && control.closest("[draggable=true]"))) return;
   event.preventDefault();
   const focused = (target.getRootNode() as ShadowRoot).activeElement;
   if (focused instanceof HTMLInputElement) focused.blur();
 }
 
+/** A checkbox takes the focus with its click. One ticked with the mouse gives it back, so Space plays and pauses. */
+function leaveCheckbox({ target, detail }: MouseEvent) {
+  // A click made with the keyboard counts no presses of the mouse.
+  if (detail > 0 && target instanceof HTMLInputElement && target.type === "checkbox") target.blur();
+}
+
 function Frame() {
-  const { settings, right } = useApp();
+  const { settings, right, dragging } = useApp();
   const style = {
     "--scale": settings.textScale.value,
     "--sidebar-width": inPixels(settings.sidebarWidthPx.value),
@@ -36,7 +44,12 @@ function Frame() {
     "--queue-height": inPixels(settings.queueHeightPx.value),
   };
   return (
-    <div class={`frame ${settings.hasCovers.value ? "" : "no-covers"}`} style={style} onMouseDown={keepFocus}>
+    <div
+      class={`frame ${settings.hasCovers.value ? "" : "no-covers"} ${dragging.songs.value ? "dragging" : ""}`}
+      style={style}
+      onMouseDown={keepFocus}
+      onClick={leaveCheckbox}
+    >
       <TopBar />
       <div class={`layout ${right.isShown.value ? "right-shown" : ""}`}>
         <Sidebar />

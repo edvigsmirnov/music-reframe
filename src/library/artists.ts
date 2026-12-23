@@ -1,6 +1,7 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { type RecordStore, Shelf } from "../storage/storage.ts";
 import type { AlbumInfo, Artist } from "../youtube/types.ts";
+import { withoutLike } from "./without-like.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -15,7 +16,13 @@ export type ArtistState = {
 const NOTHING_YET: ArtistState = { artist: null, isComplete: false, problem: null };
 
 type StoredArtist = { artist: Artist; readAt: number };
-type Known = { state: Signal<ArtistState>; readAt: number | null; reading?: Promise<void> };
+type Known = {
+  state: Signal<ArtistState>;
+  readAt: number | null;
+  reading?: Promise<void>;
+  /** What the user chose since the last reading began, whose answer may be older. */
+  isFollowedMeanwhile?: boolean | undefined;
+};
 
 /** Artists with all their releases: the stored copy at once, a fresh one after a day. */
 export class Artists {
@@ -26,7 +33,7 @@ export class Artists {
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#shelf = new Shelf(store, `${accountKey}/artist/`, 1);
+    this.#shelf = new Shelf(store, `${accountKey}/artist/`, 2);
     this.#now = now;
   }
 
@@ -40,7 +47,9 @@ export class Artists {
       const stored = await this.#shelf.read(id);
       if (stored && known.readAt === null) {
         known.readAt = stored.readAt;
-        known.state.value = { artist: stored.artist, isComplete: true, problem: null };
+        const topSongs = stored.artist.topSongs.map(withoutLike);
+        const videos = stored.artist.videos.map(withoutLike);
+        known.state.value = { artist: { ...stored.artist, topSongs, videos }, isComplete: true, problem: null };
       }
     }
     const isFresh = known.readAt !== null && this.#now() - known.readAt < DAY_MS;
@@ -55,13 +64,27 @@ export class Artists {
     return known.reading;
   }
 
+  /** Carries a change of the followed artists over to the copy. */
+  async keepFollowed(id: string, isFollowed: boolean): Promise<void> {
+    const known = this.#get(id);
+    known.isFollowedMeanwhile = isFollowed;
+    const { artist, isComplete } = known.state.value;
+    if (!artist) return;
+    known.state.value = { ...known.state.value, artist: { ...artist, isFollowed } };
+    // A copy counts as whole, so one without all releases is not stored.
+    if (isComplete && known.readAt !== null)
+      await this.#shelf.writeCopy(id, { artist: { ...artist, isFollowed }, readAt: known.readAt });
+  }
+
   async #read(id: string, known: Known) {
+    known.isFollowedMeanwhile = undefined;
     try {
       const page = await this.#youtube.artist(id);
       // A stored copy stays on screen until the fresh one is complete.
       if (!known.state.value.artist) known.state.value = { artist: page, isComplete: false, problem: null };
       const lists = await Promise.all(page.moreReleases.map((list) => this.#youtube.releases(list)));
-      const artist = { ...page, releases: merge([...lists.flat(), ...page.releases]) };
+      const isFollowed = known.isFollowedMeanwhile ?? page.isFollowed;
+      const artist = { ...page, isFollowed, releases: merge([...lists.flat(), ...page.releases]) };
       known.readAt = this.#now();
       known.state.value = { artist, isComplete: true, problem: null };
       await this.#shelf.writeCopy(id, { artist, readAt: known.readAt });

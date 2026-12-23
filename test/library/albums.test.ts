@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Albums } from "../../src/library/albums.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { MemoryStore } from "../memory-store.ts";
-import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 function setUp() {
   const youtube = new PretendYouTube();
@@ -13,21 +13,12 @@ function setUp() {
   return { youtube, clock, start, ids: youtube.music.albums.slice(0, 10).map(({ id }) => id) };
 }
 
-/** Resolves when no request is under way and none follows. */
-async function settled(youtube: PretendYouTube) {
-  let count = -1;
-  while (count !== youtube.requests.length) {
-    count = youtube.requests.length;
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-}
-
 test("an album gives its year and its tracks in order", async () => {
   const { youtube, start, ids } = setUp();
   const [id] = ids as [string];
   const albums = start();
   await albums.need([id]);
-  await settled(youtube);
+  await youtube.settled();
   const made = youtube.music.albums.find((album) => album.id === id);
   assert.ok(made);
   const { album, problem } = albums.album(id).value;
@@ -43,11 +34,12 @@ test("albums needed twice, and again after a second start, are asked for once", 
   const { youtube, start, ids } = setUp();
   const first = start();
   await Promise.all([first.need(ids), first.need(ids)]);
-  await settled(youtube);
+  await youtube.settled();
   const second = start();
   await second.need(ids);
-  await settled(youtube);
-  assert.equal(youtube.requests.length, 10);
+  await youtube.settled();
+  const pages = youtube.requests.map(({ body }) => body.browseId).filter((asked) => ids.some((id) => id === asked));
+  assert.deepEqual(pages.toSorted(), ids.toSorted());
   assert.ok(ids.every((id) => second.album(id).value.album));
 });
 
@@ -58,21 +50,30 @@ test("at most four albums are asked for at the same time", async () => {
   assert.equal(youtube.requests.length, 4);
 });
 
+test("an album that is opened a second time is not asked for again", async () => {
+  const { youtube, start, ids } = setUp();
+  const [id] = ids as [string];
+  const albums = start();
+  await albums.open(id);
+  await albums.open(id);
+  assert.equal(youtube.requests.filter(({ body }) => body.browseId === id).length, 1);
+});
+
 test("a refused album is asked for again after a minute, not before", async () => {
   const { youtube, clock, start, ids } = setUp();
   const [id] = ids as [string];
   const albums = start();
   youtube.failNext("/browse", "refuse");
   await albums.need([id]);
-  await settled(youtube);
+  await youtube.settled();
   clock.time = 59_999;
   await albums.need([id]);
-  await settled(youtube);
+  await youtube.settled();
   assert.equal(youtube.requests.length, 1);
   assert.deepEqual(albums.album(id).value, { album: null, problem: "unreachable" });
   clock.time = 60_000;
   await albums.need([id]);
-  await settled(youtube);
+  await youtube.settled();
   assert.equal(albums.album(id).value.album?.year, youtube.music.albums[0]?.year);
 });
 
@@ -82,7 +83,79 @@ test("a refused album is asked for again at once when the user opens it", async 
   const albums = start();
   youtube.failNext("/browse", "refuse");
   await albums.need([id]);
-  await settled(youtube);
+  await youtube.settled();
   await albums.open(id);
   assert.equal(albums.album(id).value.album?.id, id);
+});
+
+/** An album whose page names a video for one of its songs. */
+function albumWithVideo({ music }: PretendYouTube) {
+  const album = music.albums.find(({ songs }) =>
+    songs.some(({ id, isAvailable }) => isAvailable && music.videos.some((video) => video.id === `${id}-video`)),
+  );
+  assert.ok(album, "a song of an album has a video");
+  return album;
+}
+
+test("an album holds its recordings where its page names videos", async () => {
+  const { youtube, start } = setUp();
+  const made = albumWithVideo(youtube);
+  const albums = start();
+  await albums.open(made.id);
+  assert.deepEqual(
+    albums.album(made.id).value.album?.songs.map(({ videoId }) => videoId),
+    made.songs.map(({ id }) => id),
+  );
+});
+
+test("an album longer than one answer of its playlist holds all its recordings", async () => {
+  const { youtube, start } = setUp();
+  const { music } = youtube;
+  const [made] = music.albums;
+  const [song] = made?.songs ?? [];
+  assert.ok(made && song, "an album has a song");
+  made.songs = Array.from({ length: SONGS_PER_ANSWER + 20 }, (_, place) => ({ ...song, id: `long-${place}` }));
+  music.songs.push(...made.songs);
+  music.videos.push(...made.songs.map((each) => ({ ...each, id: `${each.id}-video` })));
+  const albums = start();
+  await albums.open(made.id);
+  assert.deepEqual(
+    albums.album(made.id).value.album?.songs.map(({ videoId }) => videoId),
+    made.songs.map(({ id }) => id),
+  );
+});
+
+test("an album whose recordings do not arrive is asked for again at the next opening", async () => {
+  const { youtube, start } = setUp();
+  const made = albumWithVideo(youtube);
+  const albums = start();
+  const { call } = youtube;
+  let isRefusing = true;
+  youtube.call = async (name, send) => {
+    const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+    if (isRefusing && browseId?.startsWith("VL")) throw new Error("refused");
+    return call(name, send);
+  };
+  await albums.open(made.id);
+  assert.deepEqual(albums.album(made.id).value, { album: null, problem: "unreachable" });
+  isRefusing = false;
+  await albums.open(made.id);
+  assert.equal(albums.album(made.id).value.album?.songs[0]?.videoId, made.songs[0]?.id);
+});
+
+test("an album whose list of recordings has an unknown form opens with the videos of its page", async () => {
+  const { youtube, start } = setUp();
+  const made = albumWithVideo(youtube);
+  const albums = start();
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+    const answer = await call(name, send);
+    return browseId?.startsWith("VL") ? ("{}" as typeof answer) : answer;
+  };
+  await albums.open(made.id);
+  const { album, problem } = albums.album(made.id).value;
+  const videoIds = new Set(youtube.music.videos.map(({ id }) => id));
+  const onPage = made.songs.map(({ id }) => (videoIds.has(`${id}-video`) ? `${id}-video` : id));
+  assert.deepEqual([problem, album?.songs.map(({ videoId }) => videoId)], [null, onPage]);
 });

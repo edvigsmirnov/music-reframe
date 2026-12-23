@@ -2,6 +2,8 @@ import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import { addressOf, isSamePlace, type Place, placeOf } from "../rules/places.ts";
 import type { LibraryView } from "./library-view.ts";
 import { ListView } from "./list-view.ts";
+import type { RecommendedView } from "./recommended-view.ts";
+import type { ReleasesView } from "./releases-view.ts";
 
 /** The part of the browser the way back needs. */
 export type BrowserHistory = {
@@ -17,8 +19,8 @@ type OurState = { musicReframe: number };
 
 const positionIn = (state: unknown) => (state as Partial<OurState> | null)?.musicReframe;
 
-/** What the middle shows: a list of songs, or the albums or artists of the library. */
-export type OpenView = ListView | LibraryView;
+/** What the middle shows: a list of songs, the albums or artists of the library, or a page. */
+export type OpenView = ListView | LibraryView | RecommendedView | ReleasesView;
 
 /** The open list and the lists before and after it. The browser's back button moves along the same way. */
 export class OpenLists {

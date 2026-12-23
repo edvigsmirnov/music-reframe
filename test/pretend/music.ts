@@ -7,6 +7,8 @@ export type DemoAlbum = {
   title: string;
   artist: DemoArtist;
   year: number;
+  /** The day it came out, such as "2026-03-14". */
+  releasedOn: string;
   type: string;
   songs: DemoSong[];
 };
@@ -116,6 +118,10 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+/** A day of the year that follows from the number of the album. */
+const dayIn = (year: number, album: number) =>
+  [year, 12 - ((album * 5) % 12), 1 + ((album * 7) % 20)].map((part) => String(part).padStart(2, "0")).join("-");
+
 export function makeMusic(seed = 7): DemoMusic {
   const random = seededRandom(seed);
   const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
@@ -133,11 +139,13 @@ export function makeMusic(seed = 7): DemoMusic {
 
   const addAlbum = (artist: DemoArtist, type: string) => {
     const title = makeTitle(artist);
+    const year = between(1994, 2026);
     const album: DemoAlbum = {
       id: `MPREb_demo${albums.length}`,
       title,
       artist,
-      year: between(1994, 2026),
+      year,
+      releasedOn: dayIn(year, albums.length),
       type,
       songs: [],
     };

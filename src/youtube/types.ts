@@ -44,7 +44,11 @@ export type AlbumInfo = {
   year: number | null;
 };
 
-export type Album = AlbumInfo & { songs: Song[] };
+export type Album = AlbumInfo & {
+  songs: Song[];
+  /** The playlist YouTube Music keeps for the album; null when it names none. */
+  playlistId: string | null;
+};
 
 /** An artist or a playlist in a list, with the line YouTube Music writes below the name. */
 export type Listed = { id: string; name: string; cover: string | null; facts: string };
@@ -57,6 +61,9 @@ export type Found = { kind: "song" | "video"; song: Song; facts: string } | Foun
 
 /** Asks for the full list behind a shelf that shows its start. */
 export type MoreList = { browseId: string; params: string | null };
+
+/** What starts a radio. */
+export type RadioStart = { playlistId: string; videoId?: string };
 
 export type Artist = {
   id: string;
@@ -71,6 +78,10 @@ export type Artist = {
   moreReleases: MoreList[];
   videos: Song[];
   similar: Listed[];
+  radio: RadioStart | null;
+  /** The channel to follow, which can differ from the artist's page; null when the artist cannot be followed. */
+  channelId: string | null;
+  isFollowed: boolean;
 };
 
 export type Account = {

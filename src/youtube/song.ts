@@ -1,6 +1,13 @@
 import { findPart, list, need, part, picture, runsText, text } from "./answer.ts";
 import type { Entry, Like, Named, Song } from "./types.ts";
 
+/** The way from a link to the kind of page it opens. */
+export const PAGE_TYPE = ["browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType"];
+/** The way from what a row plays to its kind. */
+export const VIDEO_TYPE = ["watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType"];
+/** The kind of a recording, against the kinds of videos. */
+export const RECORDING = "MUSIC_VIDEO_TYPE_ATV";
+
 const LIKES: Record<string, Like> = { LIKE: "like", DISLIKE: "dislike", INDIFFERENT: "none" };
 
 /** "3:45" or "1:02:03" in seconds. */

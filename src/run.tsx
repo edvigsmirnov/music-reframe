@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { browserHistory } from "./browser-history.ts";
 import type { PageLink } from "./page-link.ts";
-import { placeVideo, type Screen } from "./screen.ts";
+import { isPageWindowOpen, placeVideo, type Screen } from "./screen.ts";
 import { type App, createApp } from "./state/app.ts";
 import { pressKey } from "./state/keys.ts";
 import type { Settings } from "./state/settings.ts";
@@ -10,6 +10,14 @@ import { texts } from "./texts/en.ts";
 import { AppView } from "./views/app.tsx";
 
 type Parts = { screen: Screen; settings: Settings; store: RecordStore; connect: () => Promise<PageLink> };
+
+const RELEASES_CHECK_MS = 60 * 60_000;
+
+/** A tab can stay open for days; each check reads only the artists that were not read within a day. */
+function keepReleasesFresh({ newReleases }: App) {
+  newReleases.read();
+  setInterval(() => newReleases.read(), RELEASES_CHECK_MS);
+}
 
 /** Shows our screen or the normal page, as the user chose, and leads from one to the other. */
 export async function run({ screen, settings, store, connect }: Parts): Promise<App | null> {
@@ -23,6 +31,7 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
       const link = await connect();
       app = await createApp({ link, store, settings, history: browserHistory, placeVideo, showNormalPage });
       render(<AppView app={app} />, screen.root);
+      if (app.isSignedIn) keepReleasesFresh(app);
     } catch (error) {
       // The normal page always works, whatever is wrong with ours.
       screen.show(false);
@@ -43,7 +52,7 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
   });
   for (const name of ["keydown", "keypress", "keyup"] as const) {
     const listen = (event: KeyboardEvent) => {
-      if (!screen.isShown) return;
+      if (!screen.isShown || isPageWindowOpen()) return;
       event.stopImmediatePropagation();
       if (app && name === "keydown") pressKey(event, app, screen.shadow);
     };

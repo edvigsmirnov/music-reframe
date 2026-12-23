@@ -4,7 +4,7 @@ import { whenReady } from "./when-ready.ts";
 type Item = Record<string, unknown>;
 type Queue = { items: Item[]; selectedItemIndex: number; nextQueueItemId: number };
 type Store = {
-  getState(): { queue: Queue };
+  getState(): { queue: Queue; player?: { captionsAvailable?: boolean } };
   dispatch(action: { type: string; payload: unknown }): void;
   subscribe(listener: () => void): void;
 };
@@ -62,12 +62,20 @@ function replaceUpcoming(store: Store, items: Item[]) {
 
 /** Counts the starts, so a start whose items arrive late does not overtake a later one. */
 let lastStart = 0;
+/** Ends with the last start. Until then the song before it still plays. */
+let starting: Promise<unknown> = Promise.resolve();
 
-export async function startSongs({ videoIds }: { videoIds: string[] }): Promise<null> {
-  const start = ++lastStart;
+export function startSongs(songs: { videoIds: string[] }): Promise<null> {
+  const started = start(songs);
+  starting = started.catch(() => {});
+  return started;
+}
+
+async function start({ videoIds }: { videoIds: string[] }): Promise<null> {
+  const turn = ++lastStart;
   const store = await pageStore();
   const items = await itemsOf(videoIds);
-  if (start !== lastStart) return null;
+  if (turn !== lastStart) return null;
   if (!items.length) throw new Error("YouTube Music cannot play these songs");
   change(() => {
     const isEmpty = store.getState().queue.items.length === 0;
@@ -78,12 +86,28 @@ export async function startSongs({ videoIds }: { videoIds: string[] }): Promise<
   return null;
 }
 
+/** Counts the changes, so one whose items arrive late does not undo a later one. */
+let lastUpcoming = 0;
+
 export async function setUpcoming(upcoming: { playing: string; videoIds: string[] }): Promise<boolean> {
+  const turn = ++lastUpcoming;
   const store = await pageStore();
   const items = await itemsOf(upcoming.videoIds);
-  if (playingId(store.getState().queue) !== upcoming.playing) return false;
+  await starting;
+  if (turn !== lastUpcoming || playingId(store.getState().queue) !== upcoming.playing) return false;
   change(() => replaceUpcoming(store, items));
   return true;
+}
+
+export async function setRepeatOne(isOn: boolean): Promise<null> {
+  (await pageStore()).dispatch({ type: "SET_REPEAT", payload: isOn ? "ONE" : "NONE" });
+  return null;
+}
+
+/** Gives a look at whether the playing song has captions, which the page's store knows and the player does not. */
+export async function captionsWatch(): Promise<() => boolean> {
+  const store = await pageStore();
+  return () => store.getState().player?.captionsAvailable === true;
 }
 
 export async function pageQueue(): Promise<{ items: string; index: number }> {

@@ -1,0 +1,196 @@
+{
+ "onResponseReceivedActions": [
+  {
+   "openPopupAction": {
+    "popup": {
+     "dismissableDialogRenderer": {
+      "title": "text1",
+      "sections": [
+       {
+        "dismissableDialogContentSectionRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "text2"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "text3"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "dismissableDialogContentSectionRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "text4"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "text5"
+           },
+           {
+            "text": "\n"
+           },
+           {
+            "text": "text6"
+           },
+           {
+            "text": "\n"
+           },
+           {
+            "text": "text7"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "dismissableDialogContentSectionRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "text8"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "text3"
+           },
+           {
+            "text": "\n"
+           },
+           {
+            "text": "text9"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "dismissableDialogContentSectionRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "text10"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "text11"
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "metadata": {
+       "musicMultiRowListItemRenderer": {
+        "thumbnail": {
+         "musicThumbnailRenderer": {
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://example.invalid/picture=w60-h60-l90-rj",
+             "width": 60,
+             "height": 60
+            },
+            {
+             "url": "https://example.invalid/picture=w120-h120-l90-rj",
+             "width": 120,
+             "height": 120
+            },
+            {
+             "url": "https://example.invalid/picture=w226-h226-l90-rj",
+             "width": 226,
+             "height": 226
+            },
+            {
+             "url": "https://example.invalid/picture=w544-h544-l90-rj",
+             "width": 544,
+             "height": 544
+            }
+           ]
+          },
+          "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+          "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+         }
+        },
+        "subtitle": {
+         "runs": [
+          {
+           "text": "text3",
+           "navigationEndpoint": {
+            "browseEndpoint": {
+             "browseId": "UCid12",
+             "browseEndpointContextSupportedConfigs": {
+              "browseEndpointContextMusicConfig": {
+               "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+              }
+             }
+            }
+           }
+          }
+         ]
+        },
+        "title": {
+         "runs": [
+          {
+           "text": "text13",
+           "navigationEndpoint": {
+            "watchEndpoint": {
+             "videoId": "id14",
+             "watchEndpointMusicSupportedConfigs": {
+              "watchEndpointMusicConfig": {
+               "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+              }
+             }
+            }
+           }
+          }
+         ]
+        },
+        "secondTitle": {
+         "runs": [
+          {
+           "text": "Song"
+          },
+          {
+           "text": " • "
+          },
+          {
+           "text": "1111"
+          }
+         ]
+        },
+        "description": {
+         "runs": [
+          {
+           "text": "text15"
+          }
+         ]
+        },
+        "displayStyle": "MUSIC_MULTI_ROW_LIST_ITEM_DISPLAY_STYLE_SIMPLE_EXPANDED"
+       }
+      },
+      "displayStyle": "text16"
+     }
+    },
+    "popupType": "text17"
+   }
+  }
+ ]
+}

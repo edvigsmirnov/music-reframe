@@ -6,6 +6,7 @@ import type { Song } from "../youtube/types.ts";
 import { Cover, Cut, IconButton } from "./common.tsx";
 import { Icon } from "./icon.tsx";
 import { AlbumLink, ArtistLinks, CutLinks, namesOf } from "./links.tsx";
+import { HeartButton } from "./reaction-buttons.tsx";
 
 export function PlayerBar() {
   const { player } = useApp();
@@ -15,6 +16,9 @@ export function PlayerBar() {
       <div class="song">{song && <PlayingSong song={song} />}</div>
       <Controls song={song} />
       <div class="extras">
+        {song && <LyricsButton song={song} />}
+        <CaptionsButton />
+        <QueueModes />
         <Volume />
       </div>
     </footer>
@@ -22,14 +26,22 @@ export function PlayerBar() {
 }
 
 function PlayingSong({ song }: { song: Song }) {
-  const { player } = useApp();
+  const { player, openSong } = useApp();
   const facts = [namesOf(song.artists), song.album?.name].filter(Boolean).join(" · ");
   const { isAd } = player.state.value;
   return (
     <>
       <Cover address={song.cover} />
       <div class="names">
-        <Cut text={isAd ? texts.ad : song.title} />
+        {isAd ? (
+          <Cut text={texts.ad} />
+        ) : (
+          <span class="cut" title={song.title}>
+            <button type="button" class="link" onClick={() => openSong(song)}>
+              {song.title}
+            </button>
+          </span>
+        )}
         {player.hasFailed.value || isAd ? (
           <Cut text={isAd ? texts.afterAd(song.title) : texts.songNotStarted} kind="artist" />
         ) : (
@@ -40,6 +52,7 @@ function PlayingSong({ song }: { song: Song }) {
           </CutLinks>
         )}
       </div>
+      {!isAd && <HeartButton key={song.videoId} song={song} />}
     </>
   );
 }
@@ -47,8 +60,6 @@ function PlayingSong({ song }: { song: Song }) {
 function Controls({ song }: { song: Song | null }) {
   const { player } = useApp();
   const { isPlaying } = player.state.value;
-  const queue = player.queue.value;
-  const hasNext = queue !== null && queue.index + 1 < queue.songs.length;
   return (
     <div class="controls">
       <IconButton icon="previous" label={texts.previous} isDisabled={!song} onClick={() => player.previous()} />
@@ -62,7 +73,7 @@ function Controls({ song }: { song: Song | null }) {
       >
         <Icon name={isPlaying ? "pause" : "play"} />
       </button>
-      <IconButton icon="next" label={texts.next} isDisabled={!hasNext} onClick={() => player.next()} />
+      <IconButton icon="next" label={texts.next} isDisabled={!player.hasNext.value} onClick={() => player.next()} />
       <Position />
     </div>
   );
@@ -99,6 +110,59 @@ function Position() {
         }}
       />
       <span class="time">{clock(durationSeconds)}</span>
+    </>
+  );
+}
+
+/** Opens the lyrics of the playing song, or closes them again. */
+function LyricsButton({ song }: { song: Song }) {
+  const { right, settings, openSong } = useApp();
+  const isOpen = right.isOpen({ kind: "song", id: song.videoId }) && settings.songPart.value === "lyrics";
+  return (
+    <IconButton
+      icon="lyrics"
+      kind="lyrics-button"
+      label={texts.lyrics}
+      isOn={isOpen}
+      onClick={() => (isOpen ? right.back() : openSong(song, "lyrics"))}
+    />
+  );
+}
+
+/** Captions show in the video, so a song without any has no button. */
+function CaptionsButton() {
+  const { player } = useApp();
+  const { hasCaptions, areCaptionsOn } = player.state.value;
+  if (!hasCaptions) return null;
+  return (
+    <IconButton
+      icon="captions"
+      label={texts.captionsKey}
+      isOn={areCaptionsOn}
+      onClick={() => player.toggleCaptions()}
+    />
+  );
+}
+
+/** Shuffle and repeat. */
+function QueueModes() {
+  const { player } = useApp();
+  const repeat = player.repeat.value;
+  return (
+    <>
+      <IconButton
+        icon="shuffle"
+        label={texts.shuffleKey}
+        isOn={player.isShuffled.value}
+        onClick={() => player.toggleShuffle()}
+      />
+      <IconButton
+        icon="repeat"
+        kind={repeat === "one" ? "repeat-one" : ""}
+        label={texts.repeat[repeat]}
+        isOn={repeat !== "off"}
+        onClick={() => player.switchRepeat()}
+      />
     </>
   );
 }

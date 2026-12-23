@@ -1,18 +1,24 @@
 import { useApp } from "../../state/app.ts";
 import { LibraryView } from "../../state/library-view.ts";
 import type { ListView } from "../../state/list-view.ts";
+import { RecommendedView } from "../../state/recommended-view.ts";
+import { ReleasesView } from "../../state/releases-view.ts";
 import { texts } from "../../texts/en.ts";
 import { Empty } from "../common.tsx";
 import { ColumnHeads } from "./column-heads.tsx";
 import { LibraryPane } from "./library-pane.tsx";
 import { ListHead, SectionChoices } from "./list-head.tsx";
 import { LoadingRows, Notice, Unreadable } from "./list-states.tsx";
+import { RecommendedPane } from "./recommended-pane.tsx";
+import { ReleasesPane } from "./releases-pane.tsx";
 import { Rows } from "./rows.tsx";
 import { SelectionBar } from "./selection-bar.tsx";
 
 export function ListPane() {
   const { lists, isSignedIn, showNormalPage } = useApp();
   const view = lists.view.value;
+  if (view instanceof RecommendedView) return <RecommendedPane view={view} />;
+  if (view instanceof ReleasesView) return <ReleasesPane view={view} />;
   if (view instanceof LibraryView) return <LibraryPane view={view} />;
   if (view) return <OpenList view={view} />;
   return (

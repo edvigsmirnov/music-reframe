@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readAlbum } from "../../src/youtube/album.ts";
+import { namesVideos, readAlbum, withRecordings } from "../../src/youtube/album.ts";
 import { findPart, UnreadableAnswer } from "../../src/youtube/answer.ts";
 import { recordedAnswer, without } from "../answers.ts";
 
@@ -11,6 +11,7 @@ test("a recorded album gives what its head says", () => {
   assert.deepEqual(head, {
     id: "MPREone",
     title: "text4",
+    playlistId: "OLAK5uy_id2",
     kind: "text91",
     artists: [{ id: "UCid54", name: "text53" }],
     year: 1111,
@@ -47,3 +48,27 @@ for (const missing of ["musicShelfRenderer", "musicResponsiveHeaderRenderer"]) {
     assert.throws(() => readAlbum(without(answer, missing), "MPREone"), UnreadableAnswer);
   });
 }
+
+test("a recorded album with music videos among its songs says so", () => {
+  assert.equal(namesVideos(answer), true);
+});
+
+test("an album of recordings only says that it names no videos", () => {
+  const text = JSON.stringify(answer).replaceAll("MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_ATV");
+  assert.equal(namesVideos(JSON.parse(text)), false);
+});
+
+test("a recording takes the place of the video only when it has the same title and can be played", () => {
+  const album = readAlbum(answer, "MPREone");
+  const [first, second, third] = album.songs;
+  assert.ok(first && second && third, "the album has three songs");
+  const recordings = [
+    { ...first, videoId: "recording1", seconds: 200 },
+    { ...second, videoId: "recording2", title: "Another song" },
+    { ...third, videoId: "recording3", isAvailable: false },
+  ];
+  assert.deepEqual(withRecordings(album, recordings).songs, [
+    { ...first, videoId: "recording1", seconds: 200 },
+    ...album.songs.slice(1),
+  ]);
+});

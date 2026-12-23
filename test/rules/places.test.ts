@@ -11,6 +11,8 @@ const addresses: [address: string, place: Place | null][] = [
   ["/browse/UCone", { kind: "artist", id: "UCone" }],
   ["/library/albums", { kind: "library", id: "albums" }],
   ["/browse/FEmusic_library_corpus_track_artists", { kind: "library", id: "artists" }],
+  ["/new_releases", { kind: "page", id: "releases" }],
+  ["/explore", { kind: "page", id: "recommended" }],
   ["/browse/FEmusic_home", null],
   ["/playlist", null],
   ["/", null],
@@ -28,6 +30,7 @@ const places: Place[] = [
   { kind: "library", id: "songs" },
   { kind: "library", id: "followed" },
   { kind: "library", id: "history" },
+  { kind: "page", id: "releases" },
 ];
 for (const place of places) {
   test(`the address made for the ${place.kind} ${place.id} leads back to it`, () => {

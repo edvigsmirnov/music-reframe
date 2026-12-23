@@ -13,6 +13,9 @@ export function placeVideo(box: DOMRect | null) {
     page.style.setProperty(`--music-reframe-video-${side}`, `${box?.[side] ?? 0}px`);
 }
 
+/** Whether a window of the page, such as its settings, stands above our screen and needs the keys. */
+export const isPageWindowOpen = () => document.querySelector("tp-yt-iron-overlay-backdrop[opened]") !== null;
+
 /** Our place over the page: a closed shadow root, so neither the page's styles nor ours reach the other. */
 export function openScreen() {
   const host = document.createElement("music-reframe");

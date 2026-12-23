@@ -2,8 +2,8 @@
 import { type CallMessage, type CallName, type Calls, type FromPage, PORT_MESSAGE } from "../shared/messages.ts";
 import { accountKey } from "./account.ts";
 import { openInPage, openPageSettings } from "./navigation.ts";
-import { seek, setMuted, setPlaying, setVolume, watchPlayer } from "./player.ts";
-import { pageQueue, setUpcoming, showPageBar, startSongs, watchSongs } from "./queue.ts";
+import { seek, setCaptions, setMuted, setPlaying, setVolume, watchPlayer } from "./player.ts";
+import { pageQueue, setRepeatOne, setUpcoming, showPageBar, startSongs, watchSongs } from "./queue.ts";
 import { request } from "./requests.ts";
 
 const answers: { [Name in CallName]: (send: Calls[Name]["send"]) => Promise<Calls[Name]["answer"]> } = {
@@ -19,6 +19,8 @@ const answers: { [Name in CallName]: (send: Calls[Name]["send"]) => Promise<Call
   seek,
   setVolume,
   setMuted,
+  setRepeatOne,
+  setCaptions,
 };
 
 function serve(port: MessagePort) {

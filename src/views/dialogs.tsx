@@ -42,6 +42,22 @@ function SettingsContent() {
         ]}
       />
       <Setting
+        label={texts.shuffle}
+        setting={settings.shuffleKind}
+        choices={[
+          ["spread", texts.shuffleSpread],
+          ["random", texts.shuffleRandom],
+        ]}
+      />
+      <Setting
+        label={texts.atQueueEnd}
+        setting={settings.isAutoplayOn}
+        choices={[
+          [false, texts.stopAtEnd],
+          [true, texts.autoplayAtEnd],
+        ]}
+      />
+      <Setting
         label={texts.startPage}
         setting={settings.startPage}
         choices={[

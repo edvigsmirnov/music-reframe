@@ -1,7 +1,8 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import type { SearchKind, Suggestions } from "../youtube/search.ts";
 import type { Found } from "../youtube/types.ts";
-import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
+import { readSingly } from "./single-reading.ts";
+import type { Problem, YouTubeMusic } from "./youtube-music.ts";
 
 const FRESH_MS = 15 * 60_000;
 
@@ -36,7 +37,7 @@ export class Search {
     const known = this.#get(typed, kind);
     const isFresh = known.readAt !== null && this.#now() - known.readAt < FRESH_MS;
     if (isFresh && !known.state.value.problem) return;
-    await this.#run(known, async () => {
+    await readSingly(known, async () => {
       const page = kind
         ? await this.#youtube.searchOfKind(typed, kind)
         : { items: await this.#youtube.search(typed), next: null };
@@ -48,7 +49,7 @@ export class Search {
   /** Adds the results after those that are there. */
   async more(typed: string, kind: SearchKind): Promise<void> {
     const known = this.#get(typed, kind);
-    await this.#run(known, async () => {
+    await readSingly(known, async () => {
       const { found, next } = known.state.value;
       if (!next) return known.state.value;
       const page = await this.#youtube.moreFound(next, kind);
@@ -58,22 +59,6 @@ export class Search {
 
   suggestions(typed: string): Promise<Suggestions> {
     return this.#youtube.suggestions(typed);
-  }
-
-  #run(known: Known, read: () => Promise<FoundState>): Promise<void> {
-    known.reading ??= read()
-      .then(
-        (state) => {
-          known.state.value = state;
-        },
-        (error) => {
-          known.state.value = { ...known.state.value, problem: problemOf(error) };
-        },
-      )
-      .finally(() => {
-        known.reading = undefined;
-      });
-    return known.reading;
   }
 
   #get(typed: string, kind: SearchKind | null): Known {

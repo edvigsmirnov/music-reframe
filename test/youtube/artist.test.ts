@@ -17,6 +17,12 @@ test("an artist's page gives the name, the listeners and the way to all songs", 
   assert.equal(allSongsId, "id5");
 });
 
+test("an artist's page names its radio, and the channel to follow", () => {
+  const { radio, channelId, isFollowed } = readArtist(answer, "UCone");
+  assert.deepEqual(radio, { playlistId: "RDEMid107", videoId: "id106" });
+  assert.deepEqual([channelId, isFollowed], ["UCid73", false]);
+});
+
 test("the top songs carry their artist and their album", () => {
   const { topSongs } = readArtist(answer, "UCone");
   assert.equal(topSongs.length, 3);

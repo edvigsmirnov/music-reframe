@@ -538,11 +538,55 @@ input[type="search"]:focus {
 .heart {
   display: grid;
   place-items: center;
-  color: var(--accent);
+  align-self: stretch;
+  color: var(--muted);
+  opacity: 0;
   font-size: calc(16 * var(--u));
+}
+.heart:hover {
+  color: var(--text);
+}
+.row:hover .heart,
+.heart:focus-visible {
+  opacity: 1;
+}
+.heart.liked {
+  color: var(--accent);
+  opacity: 1;
 }
 .heart .full {
   fill: currentColor;
+  opacity: 0;
+}
+.heart.liked .full {
+  opacity: 1;
+}
+.heart.beat .sign {
+  animation: heart-beat 650ms ease-in-out;
+}
+.heart.let-go .sign {
+  animation: heart-let-go 250ms ease-out;
+}
+@keyframes heart-beat {
+  20% {
+    transform: scale(1.28);
+  }
+  45% {
+    transform: scale(1);
+  }
+  65% {
+    transform: scale(1.18);
+  }
+}
+@keyframes heart-let-go {
+  40% {
+    transform: scale(0.78);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heart .sign {
+    animation: none;
+  }
 }
 .list.large {
   --row: calc(54 * var(--u));
@@ -560,6 +604,18 @@ input[type="search"]:focus {
   width: calc(42 * var(--u));
   height: calc(42 * var(--u));
   border-radius: 4px;
+}
+.row-actions {
+  display: none;
+  flex: none;
+  margin-left: auto;
+}
+.row:hover .row-actions {
+  display: flex;
+}
+.dragging .row-actions,
+.dragging .hover-action {
+  display: none;
 }
 .row .lines {
   display: grid;
@@ -956,6 +1012,55 @@ input[type="search"]:focus {
 .large .library-rows .cover.round {
   border-radius: 50%;
 }
+.lyrics,
+.credits {
+  margin: 0;
+  padding: calc(2 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u));
+  user-select: text;
+}
+.lyrics p {
+  margin: 0 0 calc(14 * var(--u));
+  font-size: calc(15 * var(--u));
+  line-height: 1.8;
+  white-space: pre-line;
+}
+.lyrics .muted {
+  font-size: calc(12 * var(--u));
+}
+.credits dt {
+  margin-top: calc(10 * var(--u));
+  color: var(--muted);
+  font-size: calc(12 * var(--u));
+}
+.credits dd {
+  margin: 0;
+  line-height: 1.6;
+}
+.small-row .follow {
+  flex: none;
+  padding: 2px calc(10 * var(--u));
+  font-size: calc(12 * var(--u));
+}
+.rows-heading {
+  margin: 0;
+  padding: calc(14 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u));
+  color: var(--muted);
+  font-size: calc(13 * var(--u));
+  font-weight: 400;
+}
+.new {
+  flex: none;
+  padding: 0 calc(7 * var(--u));
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: calc(12 * var(--u));
+  font-weight: 600;
+}
+/* The follow buttons stand in one column, right after the longest name. */
+.library-rows.artists .main {
+  flex: 0 1 calc(var(--longest-name) * 1ch);
+}
 .fold {
   width: calc(20 * var(--u));
   margin: 0 calc(-6 * var(--u)) 0 calc(-8 * var(--u));
@@ -980,6 +1085,28 @@ input[type="search"]:focus {
 }
 .small-row.past {
   opacity: 0.5;
+}
+.drop-before {
+  box-shadow: inset 0 2px 0 var(--focus);
+}
+.drop-after {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+.autoplay {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  color: var(--muted);
+  font-size: calc(13 * var(--u));
+  cursor: pointer;
+}
+.autoplay:hover {
+  color: var(--text);
+}
+.autoplay input {
+  margin: 0;
+  accent-color: var(--focus);
 }
 
 .player {
@@ -1009,6 +1136,14 @@ input[type="search"]:focus {
 .player .names .artist {
   font-size: calc(12 * var(--u));
   color: var(--muted);
+}
+.player .heart {
+  flex: none;
+  align-self: center;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  font-size: calc(19 * var(--u));
+  opacity: 1;
 }
 .player .controls {
   display: flex;
@@ -1081,11 +1216,27 @@ input[type="search"]:focus {
   justify-content: flex-end;
   gap: calc(4 * var(--u));
 }
+/* The number of songs that repeat. */
+.repeat-one {
+  position: relative;
+}
+.repeat-one::after {
+  content: "1";
+  position: absolute;
+  right: calc(4 * var(--u));
+  top: calc(2 * var(--u));
+  font-size: calc(10 * var(--u));
+  font-weight: 700;
+}
 .player .volume {
   width: calc(90 * var(--u));
 }
 
 @media (max-width: 1000px) {
+  /* The title of the playing song opens the same. */
+  .player .lyrics-button {
+    display: none;
+  }
   .layout {
     grid-template-columns: min(var(--sidebar-width, calc(200 * var(--u))), 100vw - var(--list-min)) minmax(0, 1fr);
   }
@@ -1107,6 +1258,21 @@ input[type="search"]:focus {
   }
   .topbar {
     gap: calc(4 * var(--u));
+  }
+}
+@media (max-width: 900px) {
+  /* The title and the position give way, not the buttons and the volume. */
+  .player {
+    grid-template-columns: minmax(0, 1fr) minmax(calc(250 * var(--u)), 1.4fr) max-content;
+  }
+  .player .volume {
+    width: calc(60 * var(--u));
+  }
+}
+@media (max-width: 720px) {
+  .player .cover,
+  .player .time:not(.elapsed) {
+    display: none;
   }
 }
 
@@ -1193,4 +1359,63 @@ kbd {
   font:
     14px / 1.4 system-ui,
     sans-serif;
+}
+
+.blocks {
+  padding-bottom: calc(20 * var(--u));
+}
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  min-height: calc(40 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(4 * var(--u));
+}
+.block-head h2 {
+  margin: 0;
+  font-size: calc(15 * var(--u));
+  font-weight: 600;
+}
+.block-head .hide-block {
+  opacity: 0;
+}
+.block:hover .hide-block,
+.hide-block:focus-visible {
+  opacity: 1;
+}
+.block-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(230 * var(--u)), 1fr));
+}
+.large .block-items {
+  grid-template-columns: repeat(auto-fill, minmax(calc(280 * var(--u)), 1fr));
+}
+.block-items .small-row:not(:hover, :focus-within) :is(.follow, .hover-action) {
+  display: none;
+}
+.block-items .small-row {
+  padding: 0 calc(16 * var(--u));
+}
+.block .rows-heading {
+  padding-top: calc(4 * var(--u));
+}
+.block .actions {
+  padding: 0 calc(16 * var(--u)) calc(8 * var(--u));
+}
+.unfold-shelf {
+  margin: calc(2 * var(--u)) calc(6 * var(--u));
+}
+.block-note {
+  margin: 0;
+  padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u));
+  color: var(--muted);
+  font-size: calc(13 * var(--u));
+}
+.block-choice {
+  min-height: calc(36 * var(--u));
+}
+.block-choice .main {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
 }

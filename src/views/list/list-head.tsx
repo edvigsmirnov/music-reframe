@@ -1,6 +1,6 @@
 import type { Signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
-import { LIBRARY_SECTIONS, type LibrarySection, type Place } from "../../rules/places.ts";
+import { LIBRARY_SECTIONS, LIKED_MUSIC, type LibrarySection, type PageName, type Place } from "../../rules/places.ts";
 import { useApp } from "../../state/app.ts";
 import type { LibraryView } from "../../state/library-view.ts";
 import type { ListView } from "../../state/list-view.ts";
@@ -11,13 +11,13 @@ import { Icon } from "../icon.tsx";
 import { ArtistLinks, namesOf } from "../links.tsx";
 import { useMenus } from "../menus.ts";
 
-/** Lists that share a row size: all lists of songs, and the albums and artists of the library. */
-export type RowSizeGroup = "songs" | "library";
+/** Lists that share a row size: all lists of songs, the albums and artists of the library, and each page. */
+export type RowSizeGroup = "songs" | "library" | PageName;
 
 type HeadProps = { title: string; facts: ComponentChildren; children: ComponentChildren };
 
 /** The ways back, the title and the controls of what the middle shows. */
-function Head({ title, facts, children }: HeadProps) {
+export function Head({ title, facts, children }: HeadProps) {
   const { lists } = useApp();
   return (
     <div class="list-head">
@@ -54,7 +54,7 @@ const FilterField = ({ filter }: { filter: Signal<string> }) => (
   />
 );
 
-function RowSizeButton({ group }: { group: RowSizeGroup }) {
+export function RowSizeButton({ group }: { group: RowSizeGroup }) {
   const { settings } = useApp();
   const isLarge = settings.largeRowLists.value.includes(group);
   return (
@@ -70,7 +70,7 @@ function RowSizeButton({ group }: { group: RowSizeGroup }) {
 }
 
 export function ListHead({ view }: { view: ListView }) {
-  const { playView } = useApp();
+  const { playView, shuffleView } = useApp();
   const { openPlaceMenu, openLibraryMenu } = useMenus();
   const { place, list, content, filter } = view;
   const { playlist } = content.value;
@@ -82,9 +82,12 @@ export function ListHead({ view }: { view: ListView }) {
     <Head title={title} facts={<Facts view={view} />}>
       {playlist && (
         <>
-          <button type="button" class="pill main" disabled={!playlist.entries.length} onClick={() => playView(view, 0)}>
+          <button type="button" class="pill main" disabled={!playlist.entries.length} onClick={() => playView(view)}>
             <Icon name="play" />
             {texts.play}
+          </button>
+          <button type="button" class="pill" disabled={!playlist.entries.length} onClick={() => shuffleView(view)}>
+            {texts.shuffle}
           </button>
           <FilterField filter={filter} />
           <RowSizeButton group="songs" />
@@ -145,7 +148,8 @@ function Facts({ view }: { view: ListView }) {
   const facts = [
     isComplete ? count : texts.readSoFar(count),
     isComplete && texts.duration(view.totalSeconds.value),
-    view.place.kind === "playlist" && (playlist.id === "LM" ? texts.likedNote : !playlist.isOwn && texts.readOnly),
+    view.place.kind === "playlist" &&
+      (playlist.id === LIKED_MUSIC ? texts.likedNote : !playlist.isOwn && texts.readOnly),
     view.place.kind === "library" && view.place.id === "history" && texts.historyOrder,
     years && texts.yearProgress(years.known, years.total),
   ];

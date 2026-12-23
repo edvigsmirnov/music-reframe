@@ -1,7 +1,7 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 
-/** What the right column can show above the queue. The id of a search is what was typed. */
-export type DetailKind = "playlist" | "album" | "artist" | "search";
+/** What the right column can show above the queue. The id of a search is what was typed, that of a song its video id, that of a mood its params. */
+export type DetailKind = "playlist" | "album" | "artist" | "search" | "song" | "mood";
 export type Detail = { kind: DetailKind; id: string };
 
 /** One opened detail with everything the user set in it, kept for the way back. */
@@ -39,6 +39,11 @@ export class RightSide {
       const isNextSearch = detail.kind === "search" && this.current.value?.detail.kind === "search";
       this.#opened.value = [...(isNextSearch ? opened.slice(0, -1) : opened), new OpenDetail(detail)];
     });
+  }
+
+  /** Puts a detail in place of the opened one, without a way back to that one. */
+  replace(detail: Detail) {
+    this.#opened.value = [...this.#opened.value.slice(0, -1), new OpenDetail(detail)];
   }
 
   isOpen({ kind, id }: Detail): boolean {

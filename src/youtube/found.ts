@@ -1,11 +1,17 @@
 import { readYear } from "./album.ts";
 import { list, need, part, picture, runsText, text, UnreadableAnswer } from "./answer.ts";
-import { pageId, readAlbumName, readArtists, readColumns, readSeconds } from "./song.ts";
+import {
+  PAGE_TYPE,
+  pageId,
+  RECORDING,
+  readAlbumName,
+  readArtists,
+  readColumns,
+  readSeconds,
+  VIDEO_TYPE,
+} from "./song.ts";
 import type { AlbumInfo, Found, Listed, Song } from "./types.ts";
 
-const PAGE_TYPE = ["browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType"];
-const VIDEO_TYPE = ["watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType"];
-const SONG = "MUSIC_VIDEO_TYPE_ATV";
 /** Podcasts are left to the normal page. */
 const EPISODE = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE";
 
@@ -63,7 +69,7 @@ function readFound({ title, endpoint, line, columns, cover }: Row, saysKind: boo
       like: "none",
       isAvailable: true,
     };
-    return { kind: type === SONG ? "song" : "video", song, facts: lineText(rest) };
+    return { kind: type === RECORDING ? "song" : "video", song, facts: lineText(rest) };
   }
   const browse = part(endpoint, "browseEndpoint");
   const id = text(browse, "browseId");

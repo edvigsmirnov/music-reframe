@@ -16,7 +16,10 @@ export class PretendPlayer {
     durationSeconds: 0,
     volumePercent: 70,
     isMuted: false,
+    hasCaptions: false,
+    areCaptionsOn: false,
   };
+  #repeatsOne = false;
 
   constructor(music: DemoMusic) {
     this.#music = music;
@@ -45,11 +48,17 @@ export class PretendPlayer {
     return null;
   }
 
+  setRepeatOne(isOn: boolean): null {
+    this.#repeatsOne = isOn;
+    return null;
+  }
+
   /** Lets the playing song go on, and the next one start at its end. */
   pass(seconds: number) {
     if (!this.#state.isPlaying || this.#state.isAd) return;
     const now = this.#state.seconds + seconds;
     if (now < this.#state.durationSeconds) this.change({ seconds: now });
+    else if (this.#repeatsOne) this.change({ seconds: 0 });
     else if (this.songs[this.index + 1]) this.goTo(this.index + 1);
     else this.change({ isPlaying: false, seconds: this.#state.durationSeconds });
   }
@@ -64,7 +73,9 @@ export class PretendPlayer {
   }
 
   #begin() {
-    this.change({ isPlaying: true, seconds: 0, durationSeconds: this.songs[this.index]?.seconds ?? 0 });
+    const song = this.songs[this.index];
+    const hasCaptions = song?.id.endsWith("-video") ?? false;
+    this.change({ isPlaying: true, seconds: 0, durationSeconds: song?.seconds ?? 0, hasCaptions });
   }
 
   #find(videoIds: string[]): DemoSong[] {

@@ -1,4 +1,5 @@
 import type { PlayerState } from "../shared/messages.ts";
+import { captionsWatch } from "./queue.ts";
 import { whenReady } from "./when-ready.ts";
 
 type MoviePlayer = HTMLElement & {
@@ -13,6 +14,8 @@ type MoviePlayer = HTMLElement & {
   mute(): void;
   unMute(): void;
   getVideoData(): { video_id?: string };
+  isSubtitlesOn(): boolean;
+  toggleSubtitles(): void;
   addEventListener(name: string, listener: (value: unknown) => void): void;
 };
 
@@ -49,9 +52,16 @@ export async function setMuted(isMuted: boolean): Promise<null> {
   return null;
 }
 
+export async function setCaptions(isOn: boolean): Promise<null> {
+  const player = await moviePlayer();
+  if (player.isSubtitlesOn() !== isOn) player.toggleSubtitles();
+  return null;
+}
+
 /** Tells the state of the player at each change, and which song failed. */
 export async function watchPlayer(tellState: (state: PlayerState) => void, tellFailure: (videoId: string) => void) {
   const player = await moviePlayer();
+  const hasCaptions = await captionsWatch();
   let last = "";
   const report = () => {
     const state: PlayerState = {
@@ -62,6 +72,8 @@ export async function watchPlayer(tellState: (state: PlayerState) => void, tellF
       durationSeconds: player.getDuration() || 0,
       volumePercent: player.getVolume(),
       isMuted: player.isMuted(),
+      hasCaptions: hasCaptions(),
+      areCaptionsOn: player.isSubtitlesOn(),
     };
     const text = JSON.stringify(state);
     if (text === last) return;

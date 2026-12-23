@@ -4,10 +4,12 @@ import { clock } from "../../src/rules/clock.ts";
 import type { DemoAlbum, DemoArtist, DemoPlaylist, DemoSong } from "./music.ts";
 
 export const ACCOUNT_NAME = "Demo Listener";
+/** The id of the playlist with all songs of an album or an artist starts so; the id of the album or artist follows. */
+export const ALL_SONGS = "OLAK5uy_";
 
-const runs = (...parts: object[]) => ({ runs: parts });
-const plain = (text: string) => runs({ text });
-const DOT = { text: " • " };
+export const runs = (...parts: object[]) => ({ runs: parts });
+export const plain = (text: string) => runs({ text });
+export const DOT = { text: " • " };
 
 function pageRun(text: string, browseId: string) {
   return { text, navigationEndpoint: { browseEndpoint: { browseId } } };
@@ -22,7 +24,7 @@ function cover(name: string) {
     `<path d='M0 2 2 0V2z' fill='hsl(${(hue + 40) % 360} 50% 55%)'/></svg>`;
   return { thumbnails: [{ url: `data:image/svg+xml,${encodeURIComponent(drawing)}`, width: 120, height: 120 }] };
 }
-const coverPart = (name: string) => ({ musicThumbnailRenderer: { thumbnail: cover(name) } });
+export const coverPart = (name: string) => ({ musicThumbnailRenderer: { thumbnail: cover(name) } });
 
 /** "A, B" with a link for each artist. */
 const artistRuns = ({ artists }: { artists: DemoArtist[] }) =>
@@ -32,7 +34,7 @@ const songCount = (count: number) => `${count.toLocaleString("en")} ${count === 
 
 const column = (text: object) => ({ musicResponsiveListItemFlexColumnRenderer: { text } });
 
-function songRow({ id, song }: { id: string; song: DemoSong }) {
+export function songRow({ id, song }: { id: string; song: DemoSong }) {
   return {
     musicResponsiveListItemRenderer: {
       thumbnail: coverPart(song.album.id),
@@ -48,6 +50,7 @@ function songRow({ id, song }: { id: string; song: DemoSong }) {
         },
       },
       playlistItemData: { playlistSetVideoId: id, videoId: song.id },
+      overlay: playOverlay(song),
       ...(!song.isAvailable && { musicItemRendererDisplayPolicy: "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT" }),
     },
   };
@@ -84,16 +87,31 @@ export function playlistAnswer(playlist: DemoPlaylist, count: number, next: stri
   };
 }
 
-export function albumAnswer(album: DemoAlbum) {
+/** The playlist of an album has songs and no head. */
+export function withoutHead(answer: ReturnType<typeof playlistAnswer>) {
+  const { secondaryContents } = answer.contents.twoColumnBrowseResultsRenderer;
+  return { contents: { twoColumnBrowseResultsRenderer: { secondaryContents } } };
+}
+
+/** The page names the video of a song that has one, as the real one does. */
+export function albumAnswer(album: DemoAlbum, videos: DemoSong[]) {
   const head = {
     musicResponsiveHeaderRenderer: {
       thumbnail: coverPart(album.id),
       title: plain(album.title),
       subtitle: runs({ text: album.type }, DOT, { text: String(album.year) }),
       straplineTextOne: runs(pageRun(album.artist.name, album.artist.id)),
+      buttons: [
+        {
+          musicPlayButtonRenderer: {
+            playNavigationEndpoint: { watchPlaylistEndpoint: { playlistId: ALL_SONGS + album.id } },
+          },
+        },
+      ],
     },
   };
-  const contents = album.songs.map((song) => songRow({ id: song.id, song }));
+  const shown = album.songs.map((song) => videos.find(({ id }) => id === `${song.id}-video`) ?? song);
+  const contents = shown.map((song) => songRow({ id: song.id, song }));
   return {
     contents: {
       twoColumnBrowseResultsRenderer: {
@@ -128,8 +146,8 @@ const NEW_PLAYLIST_TILE = {
   },
 };
 
-const continuations = (next: string | null) =>
-  next ? { continuations: [{ nextContinuationData: { continuation: next } }] } : {};
+export const continuations = (next: string | null, kind = "nextContinuationData") =>
+  next ? { continuations: [{ [kind]: { continuation: next } }] } : {};
 
 export function playlistListAnswer(playlists: DemoPlaylist[], next: string | null) {
   const grid = { items: [NEW_PLAYLIST_TILE, ...playlists.map(playlistTile)], ...continuations(next) };
@@ -141,7 +159,7 @@ export function morePlaylistsAnswer(playlists: DemoPlaylist[], next: string | nu
   return { continuationContents: { gridContinuation: { items: playlists.map(playlistTile), ...continuations(next) } } };
 }
 
-const libraryPage = (contents: object[]) => ({
+export const libraryPage = (contents: object[]) => ({
   contents: {
     singleColumnBrowseResultsRenderer: {
       tabs: [{ tabRenderer: { content: { sectionListRenderer: { contents } } } }],
@@ -225,9 +243,10 @@ export function accountAnswer(isSignedIn: boolean) {
   return { actions: [{ openPopupAction: { popup: menu } }] };
 }
 
-type PageKind = "ALBUM" | "ARTIST" | "LIBRARY_ARTIST" | "PLAYLIST" | "ARTIST_DISCOGRAPHY";
+type PageKind =
+  "ALBUM" | "ARTIST" | "LIBRARY_ARTIST" | "PLAYLIST" | "ARTIST_DISCOGRAPHY" | "TRACK_LYRICS" | "TRACK_RELATED";
 
-const pageEndpoint = (browseId: string, kind: PageKind, params?: string) => ({
+export const pageEndpoint = (browseId: string, kind: PageKind, params?: string) => ({
   browseEndpoint: {
     browseId,
     ...(params && { params }),
@@ -251,9 +270,15 @@ const watchEndpoint = (song: DemoSong) => ({
   },
 });
 
-const LISTENERS = { text: "1.2M monthly audience" };
+const playOverlay = (song: DemoSong) => ({
+  musicItemThumbnailOverlayRenderer: {
+    content: { musicPlayButtonRenderer: { playNavigationEndpoint: watchEndpoint(song) } },
+  },
+});
 
-function tile(coverName: string, title: string, navigationEndpoint: object, ...subtitle: object[]) {
+export const LISTENERS = { text: "1.2M monthly audience" };
+
+export function tile(coverName: string, title: string, navigationEndpoint: object, ...subtitle: object[]) {
   const thumbnailRenderer = coverPart(coverName);
   return {
     musicTwoRowItemRenderer: {
@@ -264,17 +289,28 @@ function tile(coverName: string, title: string, navigationEndpoint: object, ...s
     },
   };
 }
-const albumTile = ({ id, title, type, year }: DemoAlbum, saysKind: boolean) =>
+export const albumTile = ({ id, title, type, year }: DemoAlbum, saysKind: boolean) =>
   tile(id, title, pageEndpoint(id, "ALBUM"), ...(saysKind ? [{ text: type }, DOT] : []), { text: String(year) });
-const videoTile = (video: DemoSong) =>
+export const videoTile = (video: DemoSong) =>
   tile(video.album.id, video.title, watchEndpoint(video), ...artistRuns(video), DOT, { text: "3.4M views" });
-const artistTile = ({ id, name }: DemoArtist) => tile(id, name, pageEndpoint(id, "ARTIST"), LISTENERS);
+export const artistTile = ({ id, name }: DemoArtist) => tile(id, name, pageEndpoint(id, "ARTIST"), LISTENERS);
 
-/** A shelf of tiles; `more` leads to the full list behind it. */
-function shelf(title: string, contents: object[], more?: object) {
+/** A playlist outside the library, where the whole tile is the link. */
+export const linkedPlaylistTile = ({ id, title, owner }: DemoPlaylist) =>
+  tile(id, title, pageEndpoint(`VL${id}`, "PLAYLIST"), { text: `Playlist • ${owner ?? ACCOUNT_NAME}` });
+
+/**
+ * A shelf of tiles, with `line` above its title. `more` leads to the full list behind it, and `artist` makes the title
+ * lead to the page of that artist. Without contents there is no shelf.
+ */
+export function shelf(title: string, contents: object[], more?: object, line?: string, artist?: DemoArtist) {
   if (!contents.length) return [];
   const button = more && { moreContentButton: { buttonRenderer: { navigationEndpoint: more } } };
-  const header = { musicCarouselShelfBasicHeaderRenderer: { title: plain(title), ...button } };
+  const strapline = line && { strapline: plain(line) };
+  const titleRuns = artist
+    ? runs({ text: title, navigationEndpoint: pageEndpoint(artist.id, "ARTIST") })
+    : plain(title);
+  const header = { musicCarouselShelfBasicHeaderRenderer: { title: titleRuns, ...strapline, ...button } };
   return [{ musicCarouselShelfRenderer: { header, contents } }];
 }
 
@@ -287,13 +323,26 @@ export type DemoArtistPage = {
   videos: DemoSong[];
   similar: DemoArtist[];
   allSongsId: string;
+  isFollowed: boolean;
 };
+
+/** The channel to follow has another id than the page of the artist, as for many artists of YouTube Music. */
+export const channelOf = ({ id }: DemoArtist) => `${id}-channel`;
 
 const TOP_SONGS = 5;
 /** A shelf shows this many releases; its full list has them all. */
 export const RELEASES_ON_PAGE = 3;
 
-export function artistAnswer({ artist, songs, albums, singles, videos, similar, allSongsId }: DemoArtistPage) {
+export function artistAnswer({
+  artist,
+  songs,
+  albums,
+  singles,
+  videos,
+  similar,
+  allSongsId,
+  isFollowed,
+}: DemoArtistPage) {
   const releases = (title: string, all: DemoAlbum[], saysKind: boolean, params: string) => {
     const tiles = all.slice(0, RELEASES_ON_PAGE).map((album) => albumTile(album, saysKind));
     const hasMore = all.length > RELEASES_ON_PAGE;
@@ -319,6 +368,14 @@ export function artistAnswer({ artist, songs, albums, singles, videos, similar, 
         title: plain(artist.name),
         thumbnail: coverPart(artist.id),
         monthlyListenerCount: runs(LISTENERS),
+        startRadioButton: {
+          buttonRenderer: {
+            navigationEndpoint: { watchEndpoint: { videoId: songs[0]?.id, playlistId: `RDEM${artist.id}` } },
+          },
+        },
+        subscriptionButton: {
+          subscribeButtonRenderer: { channelId: channelOf(artist), subscribed: isFollowed },
+        },
       },
     },
     contents: {
@@ -337,14 +394,15 @@ export function releasesAnswer(albums: DemoAlbum[]) {
 }
 
 export type DemoFound =
-  | { kind: "song" | "video"; song: DemoSong }
+  | { kind: "song"; song: DemoSong }
+  | { kind: "video"; song: DemoSong }
   | { kind: "album"; album: DemoAlbum }
   | { kind: "artist"; artist: DemoArtist }
   | { kind: "playlist"; playlist: DemoPlaylist };
 
 const KIND_WORDS = { song: "Song", video: "Video", artist: "Artist", playlist: "Playlist" };
 
-function foundRow(found: DemoFound, saysKind: boolean) {
+export function foundRow(found: DemoFound, saysKind: boolean) {
   const line = (word: string, ...facts: object[]) => runs(...(saysKind ? [{ text: word }, DOT] : []), ...facts);
   const row = (coverName: string, title: object, facts: object, rest: object) => ({
     musicResponsiveListItemRenderer: {

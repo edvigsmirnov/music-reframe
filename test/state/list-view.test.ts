@@ -88,6 +88,21 @@ test("a toggled row joins the selection and leaves it again", () => {
   assert.deepEqual(view.selected.value, new Set(["c"]));
 });
 
+for (const [id, songs] of [
+  ["a", ["a", "c"]],
+  ["b", ["b"]],
+] as const) {
+  test(`with the rows a and c selected, the row ${id} stands for the songs ${songs}`, () => {
+    const { view } = open(["a", "b", "c"]);
+    view.select(0);
+    view.select(2, { toggle: true });
+    assert.deepEqual(
+      view.songsWith(entry(id)).map(({ videoId }) => videoId),
+      songs,
+    );
+  });
+}
+
 const moves: [from: number | null, offset: number, to: number][] = [
   [null, 1, 0],
   [1, 1, 2],

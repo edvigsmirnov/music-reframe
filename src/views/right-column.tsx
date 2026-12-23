@@ -6,9 +6,9 @@ import { QueueResizer, Resizer } from "./resizer.tsx";
 
 /** Details above the queue. Without details the queue has the column to itself. */
 export function RightColumn() {
-  const { settings, right } = useApp();
+  const { settings, right, dragging } = useApp();
   const open = right.current.value;
-  const isFolded = open !== null && !settings.isQueueUnfolded.value;
+  const isFolded = open !== null && !settings.isQueueUnfolded.value && !dragging.unfoldsQueue.value;
   return (
     <aside class={`right ${open ? "" : "queue-alone"}`} aria-label={texts.rightColumn}>
       {open && <DetailsPane open={open} />}

@@ -1,7 +1,7 @@
 import { findPart, list, need, pageSections, part, picture, runsText, text } from "./answer.ts";
 import { keepFound, readFoundTile } from "./found.ts";
 import { readEntry } from "./song.ts";
-import type { AlbumInfo, Artist, Listed, MoreList, Song } from "./types.ts";
+import type { AlbumInfo, Artist, Listed, MoreList, RadioStart, Song } from "./types.ts";
 
 const HEADS = ["musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer", "musicHeaderRenderer"];
 const SHELF_HEAD = ["header", "musicCarouselShelfBasicHeaderRenderer"];
@@ -30,6 +30,7 @@ export function readArtist(answer: unknown, id: string): Artist {
     videos.push(...found.flatMap((each) => (each.kind === "video" || each.kind === "song" ? [each.song] : [])));
     similar.push(...found.flatMap((each) => (each.kind === "artist" ? [each.item] : [])));
   }
+  const follow = part(head, "subscriptionButton", "subscribeButtonRenderer");
   const songs = sections.map((section) => part(section, "musicShelfRenderer")).find(Boolean);
   return {
     id,
@@ -42,7 +43,16 @@ export function readArtist(answer: unknown, id: string): Artist {
     moreReleases,
     videos: uniqueSongs(videos),
     similar,
+    radio: readRadioStart(head),
+    channelId: text(follow, "channelId"),
+    isFollowed: part(follow, "subscribed") === true,
   };
+}
+
+function readRadioStart(head: unknown): RadioStart | null {
+  const endpoint = part(head, "startRadioButton", "buttonRenderer", "navigationEndpoint", "watchEndpoint");
+  const playlistId = text(endpoint, "playlistId");
+  return playlistId ? { playlistId, videoId: text(endpoint, "videoId") ?? undefined } : null;
 }
 
 function readMore(shelf: unknown): MoreList | null {

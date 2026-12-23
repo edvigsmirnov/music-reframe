@@ -2,10 +2,12 @@ import type { PageLink } from "../../src/page-link.ts";
 import type { CallName, Calls, PageEvent, RequestPath } from "../../src/shared/messages.ts";
 import { SEARCH_KINDS, SEARCH_PARAMS, type SearchKind } from "../../src/youtube/search.ts";
 import {
+  ALL_SONGS,
   accountAnswer,
   addressAnswer,
   albumAnswer,
   artistAnswer,
+  channelOf,
   type DemoArtistPage,
   type DemoFound,
   historyAnswer,
@@ -22,8 +24,23 @@ import {
   searchAnswer,
   searchOfKindAnswer,
   suggestionsAnswer,
+  withoutHead,
 } from "./answers.ts";
-import { type DemoMusic, type DemoPlaylist, makeMusic } from "./music.ts";
+import {
+  creditsAnswer,
+  type DemoMoods,
+  type DemoShelf,
+  homeAnswer,
+  lyricsAnswer,
+  moodsAnswer,
+  moreHomeAnswer,
+  moreRadioAnswer,
+  nextAnswer,
+  playerAnswer,
+  relatedAnswer,
+  shelvesAnswer,
+} from "./discovery-answers.ts";
+import { type DemoMusic, type DemoPlaylist, type DemoSong, makeMusic } from "./music.ts";
 import { PretendPlayer } from "./pretend-player.ts";
 
 /** What happens to one request: refused with an error, or carried out while its answer never arrives. */
@@ -34,14 +51,31 @@ export const SONGS_PER_ANSWER = 100;
 export const PLAYLISTS_PER_ANSWER = 24;
 export const FOUND_PER_ANSWER = 20;
 export const LIBRARY_PER_ANSWER = 10;
+export const RADIO_SONGS_PER_ANSWER = 25;
+const SHELVES_PER_ANSWER = 3;
 const FOUND_OF_EACH_KIND = 6;
+
+const MOODS: DemoMoods = [
+  { title: "Moods & moments", names: ["Focus", "Sleep", "Workout", "Party", "Commute"] },
+  { title: "Genres", names: ["Jazz", "Metal", "Folk & acoustic", "Classical", "Indie", "Soundtracks"] },
+];
+const LYRICS = [
+  ...[
+    "The harbour lights are going out",
+    "One window at a time",
+    "I kept your letter in my coat",
+    "Folded on the line",
+  ],
+  ...["", "And if the morning finds us here", "Still looking for the shore", "I'll row a little further out"],
+  "And ask for nothing more",
+];
+const LIKES = { "/like/like": "LIKE", "/like/dislike": "DISLIKE", "/like/removelike": "INDIFFERENT" } as const;
 
 /** The token for the part of a library list after the one that starts at `from`. */
 function nextToken(name: string, all: unknown[], from: number): string | null {
   const end = from + LIBRARY_PER_ANSWER;
   return end < all.length ? `${name} ${end}` : null;
 }
-const ALL_SONGS = "OLAK5uy_";
 
 /** Stands in for YouTube Music behind the link: answers its calls from a made-up library, late or not at all on demand. */
 export class PretendYouTube implements PageLink {
@@ -49,6 +83,8 @@ export class PretendYouTube implements PageLink {
   readonly player: PretendPlayer;
   /** Every request so far, in order. */
   readonly requests: { path: RequestPath; body: RequestBody }[] = [];
+  /** The rows of the home page; a test or the demo can change them, as YouTube Music does from day to day. */
+  home: DemoShelf[];
   delayMs = 0;
   isSignedIn = true;
   #faults: { path: RequestPath; fault: Fault }[] = [];
@@ -56,11 +92,21 @@ export class PretendYouTube implements PageLink {
   constructor(music: DemoMusic = makeMusic()) {
     this.music = music;
     this.player = new PretendPlayer(music);
+    this.home = homeOf(music);
   }
 
   /** The next request to this address fails in the given way. */
   failNext(path: RequestPath, fault: Fault) {
     this.#faults.push({ path, fault });
+  }
+
+  /** Resolves when no request is under way and none follows. Only without a delay. */
+  async settled(): Promise<void> {
+    let count = -1;
+    while (count !== this.requests.length) {
+      count = this.requests.length;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
   }
 
   listen(listener: (event: PageEvent) => void) {
@@ -81,6 +127,8 @@ export class PretendYouTube implements PageLink {
       seek: async ({ seconds }) => this.player.change({ seconds }),
       setVolume: async ({ percent }) => this.player.change({ volumePercent: percent }),
       setMuted: async (isMuted) => this.player.change({ isMuted }),
+      setRepeatOne: async (isOn) => this.player.setRepeatOne(isOn),
+      setCaptions: async (areCaptionsOn) => this.player.change({ areCaptionsOn }),
     };
     return answers[name](send);
   };
@@ -103,7 +151,130 @@ export class PretendYouTube implements PageLink {
     if (path === "/search") return this.#search(body);
     if (path === "/music/get_search_suggestions") return this.#suggest(String(body.input));
     if (path === "/navigation/resolve_url") return this.#resolve(new URL(String(body.url)));
+    if (path === "/next") return this.#next(body);
+    if (path === "/player") return playerAnswer(this.#song(String(body.videoId)).album.releasedOn);
+    if (path in LIKES) return this.#like(path as keyof typeof LIKES, body);
+    if (path === "/subscription/subscribe" || path === "/subscription/unsubscribe") return this.#follow(path, body);
     throw new Error(`the pretend YouTube Music has no answer for ${path}`);
+  }
+
+  #song(id: string): DemoSong {
+    const { songs, videos } = this.music;
+    const song = songs.find((each) => each.id === id) ?? videos.find((each) => each.id === id);
+    if (!song) throw new Error(`the pretend YouTube Music has no song ${id}`);
+    return song;
+  }
+
+  /** A liked song stands first in Liked Music; without the like it is gone from there. */
+  #like(path: keyof typeof LIKES, { target }: RequestBody): object {
+    if (!this.isSignedIn) throw new Error("likes need a sign-in");
+    const song = this.#song((target as { videoId: string }).videoId);
+    song.like = LIKES[path];
+    const liked = this.#playlist("LM");
+    liked.entries = liked.entries.filter((entry) => entry.song !== song);
+    if (song.like === "LIKE") liked.entries.unshift({ id: `LIKED-${song.id}`, song });
+    return {};
+  }
+
+  #follow(path: RequestPath, { channelIds }: RequestBody): object {
+    if (!this.isSignedIn) throw new Error("following needs a sign-in");
+    const { artists, library } = this.music;
+    const chosen = artists.filter((artist) => (channelIds as string[]).includes(channelOf(artist)));
+    if (!chosen.length) throw new Error(`the pretend YouTube Music has no channel ${channelIds}`);
+    library.followed = library.followed.filter((artist) => !chosen.includes(artist));
+    if (path.endsWith("/subscribe")) library.followed.push(...chosen);
+    return {};
+  }
+
+  /** What belongs to a song, or the songs of a radio. A radio repeats its songs in the end, so it never stops. */
+  #next({ videoId, playlistId, continuation }: RequestBody): object {
+    if (typeof continuation === "string") {
+      const [, id = "", from] = continuation.split(" ");
+      return moreRadioAnswer(...this.#radioPart(id, Number(from)));
+    }
+    if (typeof playlistId === "string") {
+      const [songs, next] = this.#radioPart(playlistId, 0);
+      return nextAnswer(songs, null, next);
+    }
+    const song = this.#song(String(videoId));
+    const hasLyrics = song.album.type !== "Single";
+    const pages = { lyrics: hasLyrics ? `MPLYt_${song.id}` : null, related: `MPTRt_${song.id}` };
+    return nextAnswer([song], pages, null);
+  }
+
+  /** A radio of a song starts with that song; the others mix the artist, or the songs of the list, with similar artists. */
+  #radioPart(id: string, from: number): [DemoSong[], string] {
+    const all = this.#radioSongs(id);
+    const songs = Array.from({ length: RADIO_SONGS_PER_ANSWER }, (_, place) => all[(from + place) % all.length]);
+    return [songs.filter((song) => song !== undefined), `radio ${id} ${from + RADIO_SONGS_PER_ANSWER}`];
+  }
+
+  #radioSongs(id: string): DemoSong[] {
+    const ofArtist = (artistId: string) => {
+      const { songs, similar } = this.#artistPage(artistId);
+      const others = this.music.songs.filter((song) => song.artists.some((artist) => similar.includes(artist)));
+      return [...songs.slice(0, 5), ...others.filter((_, index) => index % 3 === 0)].filter((song) => song.isAvailable);
+    };
+    const songId = id.match(/^RDAMVM(.+)/)?.[1];
+    if (songId) {
+      const song = this.#song(songId);
+      return [song, ...ofArtist(song.artists[0]?.id ?? "").filter((each) => each !== song)];
+    }
+    const artistId = id.match(/^RDEM(.+)/)?.[1];
+    if (artistId) return ofArtist(artistId);
+    const listId = id.match(/^RDAMPL(.+)/)?.[1] ?? "";
+    const album = this.music.albums.find((each) => listId === ALL_SONGS + each.id);
+    const songs = album?.songs ?? this.#playlist(listId).entries.map(({ song }) => song);
+    return [...songs.slice(0, 5), ...ofArtist(songs[0]?.artists[0]?.id ?? "")];
+  }
+
+  /** The pages that belong to a song; null for any other page. */
+  #browseSong(browseId: string): object | null {
+    const [, kind, id = ""] = browseId.match(/^(MPLYt_|MPTRt_|MPTC)(.+)/) ?? [];
+    if (!kind) return null;
+    const song = this.#song(id);
+    if (kind === "MPLYt_") return lyricsAnswer(LYRICS);
+    const artist = song.artists[0]?.name ?? "";
+    if (kind === "MPTC") {
+      const roles = { "Performed by": [artist], "Written by": [artist, "A. Demo"], "Produced by": ["A. Demo"] };
+      const isVideo = id.endsWith("-video");
+      return creditsAnswer(isVideo ? [] : Object.entries(roles).map(([role, names]) => ({ role, names })));
+    }
+    const { similar } = this.#artistPage(song.artists[0]?.id ?? "");
+    const songs = this.#radioSongs(`RDAMVM${id}`).slice(1, 13);
+    return relatedAnswer([
+      { title: "You might also like", items: songs.map((each) => ({ kind: "song", song: each })) },
+      { title: "Similar artists", items: similar.map((each) => ({ kind: "artist", artist: each })) },
+    ]);
+  }
+
+  /** The home page, charts, moods and genres; null for any other page. */
+  #browseDiscovery(browseId: unknown, mood: unknown): object | null {
+    const { playlists, artists } = this.music;
+    const asPlaylists = (from: number, to: number) =>
+      playlists.slice(from, to).map((playlist): DemoFound => ({ kind: "playlist", playlist }));
+    switch (browseId) {
+      case "FEmusic_home":
+        return homeAnswer(this.home.slice(0, SHELVES_PER_ANSWER), this.#nextHome(SHELVES_PER_ANSWER));
+      case "FEmusic_charts":
+        return shelvesAnswer([
+          { title: "Video charts", items: asPlaylists(8, 11) },
+          { title: "Top artists", items: artists.slice(0, 10).map((artist) => ({ kind: "artist", artist })) },
+        ]);
+      case "FEmusic_moods_and_genres":
+        return moodsAnswer(MOODS);
+      case "FEmusic_moods_and_genres_category":
+        return shelvesAnswer([
+          { title: `${mood}: featured playlists`, items: asPlaylists(4, 9) },
+          { title: "Community playlists", items: asPlaylists(10, 20) },
+        ]);
+      default:
+        return null;
+    }
+  }
+
+  #nextHome(end: number): string | null {
+    return end < this.home.length ? `home ${end}` : null;
   }
 
   /** The public name of an artist is the name without spaces, that of an album its id behind `OLAK5uy_`. */
@@ -147,13 +318,16 @@ export class PretendYouTube implements PageLink {
     if (typeof continuation === "string") return this.#continue(continuation);
     const libraryPage = this.#browseLibrary(browseId);
     if (libraryPage) return libraryPage;
+    const page = this.#browseDiscovery(browseId, params) ?? this.#browseSong(String(browseId));
+    if (page) return page;
     if (browseId === "FEmusic_liked_playlists") {
       const playlists = this.music.playlists.slice(0, PLAYLISTS_PER_ANSWER);
       return playlistListAnswer(playlists, this.#nextPlaylists(PLAYLISTS_PER_ANSWER));
     }
     if (typeof browseId === "string" && browseId.startsWith("VL")) {
       const playlist = this.#playlist(browseId.slice("VL".length));
-      return playlistAnswer(playlist, SONGS_PER_ANSWER, this.#nextSongs(playlist.id, SONGS_PER_ANSWER));
+      const answer = playlistAnswer(playlist, SONGS_PER_ANSWER, this.#nextSongs(playlist.id, SONGS_PER_ANSWER));
+      return this.music.albums.some(({ id }) => playlist.id === ALL_SONGS + id) ? withoutHead(answer) : answer;
     }
     const artist = this.music.artists.find(({ id }) => browseId === id || browseId === `MPAD${id}`);
     if (artist) {
@@ -162,7 +336,7 @@ export class PretendYouTube implements PageLink {
       return releasesAnswer(params === "albums" ? page.albums : page.singles);
     }
     const album = this.music.albums.find(({ id }) => id === browseId);
-    if (album) return albumAnswer(album);
+    if (album) return albumAnswer(album, this.music.videos);
     throw new Error(`the pretend YouTube Music has no page ${browseId}`);
   }
 
@@ -170,6 +344,10 @@ export class PretendYouTube implements PageLink {
   #continue(token: string): object {
     const [list = "", position] = token.split(" ");
     const from = Number(position);
+    if (list === "home") {
+      const end = from + SHELVES_PER_ANSWER;
+      return moreHomeAnswer(this.home.slice(from, end), this.#nextHome(end));
+    }
     const { songs, artists } = this.music.library;
     const to = from + LIBRARY_PER_ANSWER;
     if (list === "library-songs") return moreLibrarySongsAnswer(songs.slice(from, to), nextToken(list, songs, from));
@@ -201,6 +379,7 @@ export class PretendYouTube implements PageLink {
       videos: videos.filter((video) => video.artists.includes(artist)),
       similar: [...artists, ...artists].slice(place + 1, place + 7),
       allSongsId: ALL_SONGS + id,
+      isFollowed: this.music.library.followed.includes(artist),
     };
   }
 
@@ -261,6 +440,11 @@ export class PretendYouTube implements PageLink {
   }
 
   #playlist(id: string): DemoPlaylist {
+    const album = this.music.albums.find((each) => id === ALL_SONGS + each.id);
+    if (album) {
+      const entries = album.songs.map((song) => ({ id: song.id, song }));
+      return { id, title: album.title, owner: album.artist.name, privacy: "PUBLIC", entries };
+    }
     if (id.startsWith(ALL_SONGS)) {
       const { artist, songs } = this.#artistPage(id.slice(ALL_SONGS.length));
       const entries = songs.map((song) => ({ id: song.id, song }));
@@ -270,4 +454,28 @@ export class PretendYouTube implements PageLink {
     if (!found) throw new Error(`the pretend YouTube Music has no playlist ${id}`);
     return found;
   }
+}
+
+function homeOf({ playlists, artists, albums, songs }: DemoMusic): DemoShelf[] {
+  const some = <Item>(all: Item[], step: number, count: number) =>
+    all.filter((_, index) => index % step === 1).slice(0, count);
+  const asAlbums = (step: number, count: number) =>
+    some(albums, step, count).map((album): DemoFound => ({ kind: "album", album }));
+  const asSongs = (step: number, count: number) =>
+    some(songs, step, count).map((song): DemoFound => ({ kind: "song", song }));
+  const asPlaylists = (step: number, count: number) =>
+    some(playlists, step, count).map((playlist): DemoFound => ({ kind: "playlist", playlist }));
+  return [
+    { title: "Listen again", line: "Demo Listener", items: [...asPlaylists(9, 3), ...asAlbums(17, 6)] },
+    { title: "Quick picks", line: "Start a radio from a song", items: asSongs(53, 16) },
+    { title: "Mixes for you", items: asPlaylists(4, 6) },
+    { title: "Forgotten favourites", items: asAlbums(11, 8) },
+    {
+      title: artists[1]?.name ?? "",
+      line: "Similar to",
+      artist: artists[1],
+      items: some(artists, 4, 6).map((artist): DemoFound => ({ kind: "artist", artist })),
+    },
+    { title: "The hits of 2026", items: asPlaylists(7, 4) },
+  ];
 }

@@ -4,12 +4,14 @@ import { createApp } from "../../src/state/app.ts";
 import { LibraryView } from "../../src/state/library-view.ts";
 import type { BrowserHistory } from "../../src/state/open-lists.ts";
 import { openSettings } from "../../src/state/settings.ts";
+import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
+import { channelOf } from "../pretend/answers.ts";
 import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 const SITE = "https://music.youtube.com";
 
-async function setUp({ address = "/", isSignedIn = true } = {}) {
+async function setUp({ address = "/", isSignedIn = true, showNormalPage = () => {} } = {}) {
   const youtube = new PretendYouTube();
   youtube.isSignedIn = isSignedIn;
   const store = new MemoryStore();
@@ -26,8 +28,7 @@ async function setUp({ address = "/", isSignedIn = true } = {}) {
     forward: () => assert.fail("nothing here goes forward"),
   } satisfies BrowserHistory;
   const settings = await openSettings(store);
-  const start = () =>
-    createApp({ link: youtube, store, settings, history, placeVideo: () => {}, showNormalPage: () => {} });
+  const start = () => createApp({ link: youtube, store, settings, history, placeVideo: () => {}, showNormalPage });
   return { youtube, history, start };
 }
 
@@ -89,4 +90,127 @@ test("songs are compared with an open playlist only", async () => {
   app.openList({ kind: "library", id: "songs" });
   const ofLibrary = await firstOfOpenList();
   assert.equal(app.presence.value(ofLibrary), null);
+});
+
+test("a like and a followed artist from the normal page show after the way back", async () => {
+  const { youtube, start } = await setUp();
+  const { songs, artists, library } = youtube.music;
+  const plain = songs.find(({ like }) => like === "INDIFFERENT");
+  const artist = artists.find((each) => !library.followed.includes(each));
+  assert.ok(plain && artist, "there are a song without a like and an artist nobody follows");
+  const { song } = entry(plain.id);
+  const app = await start();
+  const shown = () => [app.reactions.likeOf(song), app.reactions.isFollowed(artist.id)];
+  await youtube.settled();
+  assert.deepEqual(shown(), ["none", false]);
+  await youtube.call("request", { path: "/like/like", body: { target: { videoId: plain.id } } });
+  await youtube.call("request", { path: "/subscription/subscribe", body: { channelIds: [channelOf(artist)] } });
+  await app.followAddress();
+  await youtube.settled();
+  assert.deepEqual(shown(), ["like", true]);
+});
+
+test("opening YouTube Music's settings keeps our screen", async () => {
+  const { start } = await setUp({ showNormalPage: () => assert.fail("the normal page took the place of our screen") });
+  const app = await start();
+  assert.doesNotThrow(() => app.showPageSettings());
+});
+
+/** The app with an album of three songs or more playing from its first song. */
+async function playing() {
+  const { youtube, start } = await setUp();
+  const app = await start();
+  const album = youtube.music.albums.find(({ songs }) => songs.filter(({ isAvailable }) => isAvailable).length > 2);
+  assert.ok(album, "there is an album with three songs");
+  await app.playPlace({ kind: "album", id: album.id });
+  const song = app.player.song.value;
+  assert.ok(song, "a song plays");
+  return { app, song };
+}
+
+test("the opened details of the playing song go along to the next song", async () => {
+  const { app, song } = await playing();
+  app.openSong(song, "lyrics");
+  await app.player.next();
+  const next = app.player.song.value;
+  assert.notEqual(next?.videoId, song.videoId);
+  assert.deepEqual(app.right.current.value?.detail, { kind: "song", id: next?.videoId });
+  app.right.back();
+  assert.equal(app.right.current.value, null);
+});
+
+test("the opened details of another song stay when the music goes on", async () => {
+  const { app, song } = await playing();
+  const other = app.player.queue.value?.songs.at(-1);
+  assert.ok(other && other.videoId !== song.videoId, "the queue ends with another song");
+  app.openSong(other);
+  const { length } = app.player.queue.value?.songs ?? [];
+  assert.ok(length > 2, "the next song is not the opened one");
+  await app.player.next();
+  assert.deepEqual(app.right.current.value?.detail, { kind: "song", id: other.videoId });
+});
+
+/** The app and songs that can be played: two of one artist, then two of another. */
+async function withSongs() {
+  const { youtube, start } = await setUp();
+  const app = await start();
+  const byArtist = youtube.music.artists
+    .slice(0, 2)
+    .map((artist) =>
+      youtube.music.songs.filter(
+        ({ artists, isAvailable }) => isAvailable && artists.length === 1 && artists[0] === artist,
+      ),
+    );
+  const songs = byArtist
+    .flatMap((own) => own.slice(0, 2))
+    .map(({ id, title, artists }) => entry(id, { title, artists }).song);
+  assert.equal(songs.length, 4);
+  const placeOf = new Map(songs.map(({ videoId }, place) => [videoId, place]));
+  /** The places of the songs in the queue; undefined for one that joined it. */
+  const queued = () => app.player.queue.value?.songs.map(({ videoId }) => placeOf.get(videoId)) ?? [];
+  return { youtube, app, songs, queued };
+}
+
+test("similar songs join a queue at its last song as soon as the user turns them on", async () => {
+  const { youtube, app, songs, queued } = await withSongs();
+  await app.playSongs(songs.slice(0, 1), 0, "Song");
+  assert.deepEqual(queued(), [0]);
+  app.settings.isAutoplayOn.value = true;
+  await youtube.settled();
+  assert.ok(queued().length > 1, "songs joined the queue");
+});
+
+test("similar songs join at the last song once nothing repeats any more", async () => {
+  const { app, songs, queued } = await withSongs();
+  app.settings.isAutoplayOn.value = true;
+  await app.player.switchRepeat();
+  await app.playSongs(songs.slice(0, 1), 0, "Song");
+  await app.player.switchRepeat();
+  assert.deepEqual([app.player.repeat.value, queued()], ["one", [0]]);
+  await app.player.switchRepeat();
+  assert.equal(app.player.repeat.value, "off");
+  assert.ok(queued().length > 1, "songs joined the queue");
+});
+
+for (const [kind, after] of [
+  ["random", [0, 1, 2, 3]],
+  ["spread", [0, 2, 1, 3]],
+] as const) {
+  test(`with the setting "${kind}", shuffle puts two songs of each of two artists in the order ${after}`, async (t) => {
+    const { app, songs, queued } = await withSongs();
+    // With the highest numbers a random order leaves the songs as they are.
+    t.mock.method(Math, "random", () => 0.999);
+    app.settings.shuffleKind.value = kind;
+    await app.player.playShuffled(songs, { title: "Songs", place: null });
+    assert.deepEqual(queued(), after);
+  });
+}
+
+test("shuffle plays a song that was heard lately after the others", async (t) => {
+  const { app, songs, queued } = await withSongs();
+  t.mock.method(Math, "random", () => 0.999);
+  const twoArtists = [songs[0], songs[2]].filter((song) => song !== undefined);
+  await app.playSongs(twoArtists, 0, "Songs");
+  await app.player.playShuffled(twoArtists, { title: "Songs", place: null });
+  assert.deepEqual(queued(), [2, 0]);
 });

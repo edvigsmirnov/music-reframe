@@ -5,10 +5,11 @@ import type { NumberedEntry } from "../../rules/sorting.ts";
 import { useApp } from "../../state/app.ts";
 import type { ListView } from "../../state/list-view.ts";
 import { texts } from "../../texts/en.ts";
-import { Cover, Cut } from "../common.tsx";
+import { Cover, Cut, IconButton } from "../common.tsx";
 import { Icon } from "../icon.tsx";
 import { AlbumLink, ArtistLinks, CutLinks, isOnControl, namesOf } from "../links.tsx";
 import { useMenus } from "../menus.ts";
+import { HeartButton } from "../reaction-buttons.tsx";
 import { readRange, useVisibleRows } from "../visible-rows.ts";
 
 /** Years are asked for once scrolling rests, not for every row that flies by. */
@@ -105,7 +106,7 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
 type RowProps = { row: NumberedEntry; index: number; top: number; view: ListView; isLarge: boolean };
 
 function Row({ row, index, top, view, isLarge }: RowProps) {
-  const { player, playView } = useApp();
+  const { player, playView, queueActions, dragging } = useApp();
   const { entryId, song } = row.entry;
   const isSelected = useComputed(() => view.selected.value.has(entryId)).value;
   const isFocused = useComputed(() => view.focusedId.value === entryId).value;
@@ -130,6 +131,8 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
       aria-selected={isSelected}
       data-index={index}
       title={song.isAvailable ? undefined : texts.notAvailable}
+      draggable
+      onDragStart={(event) => dragging.start(event, { songs: view.songsWith(row.entry), queuePlace: null })}
       style={{ top: `${top}px` }}
     >
       <span class="number">
@@ -158,19 +161,18 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
         ) : (
           <Cut text={song.title} />
         )}
+        {song.isAvailable && (
+          <span class="row-actions">
+            <IconButton icon="playNext" label={texts.playNext} onClick={() => queueActions.add([song], "next")} />
+          </span>
+        )}
       </span>
       {!isLarge && artist}
       <CutLinks title={song.album?.name ?? ""} kind="album">
         {song.album && <AlbumLink album={song.album} />}
       </CutLinks>
       <Year albumId={song.album?.id ?? null} />
-      <span class="heart">
-        {song.like === "like" && (
-          <span role="img" aria-label={texts.liked}>
-            <Icon name="heart" />
-          </span>
-        )}
-      </span>
+      <HeartButton song={song} />
       <span class="time">{song.seconds === null ? "" : clock(song.seconds)}</span>
     </div>
   );

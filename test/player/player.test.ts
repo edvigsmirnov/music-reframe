@@ -65,7 +65,7 @@ test("songs that are not available are left out, before and after the chosen one
 
 test("a list that arrives in parts goes on past its first part", async () => {
   const { page, player, songs } = await setUp();
-  await player.playFrom(songs.slice(0, 3), 2, SOURCE);
+  await player.playFrom(songs.slice(0, 3), 2, SOURCE, true);
   await player.extend(songs, SOURCE);
   assert.equal(player.queue.value?.songs.length, 100);
   assert.equal(page.songs[page.index + 1]?.id, songs[3]?.videoId);

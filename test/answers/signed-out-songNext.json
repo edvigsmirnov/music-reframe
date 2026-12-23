@@ -1,0 +1,609 @@
+{
+ "contents": {
+  "singleColumnMusicWatchNextResultsRenderer": {
+   "tabbedRenderer": {
+    "watchNextTabbedResultsRenderer": {
+     "tabs": [
+      {
+       "tabRenderer": {
+        "title": "text1",
+        "content": {
+         "musicQueueRenderer": {
+          "content": {
+           "playlistPanelRenderer": {
+            "contents": [
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "text2"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "text3",
+                  "navigationEndpoint": {
+                   "browseEndpoint": {
+                    "browseId": "UCid4",
+                    "browseEndpointContextSupportedConfigs": {
+                     "browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "1.1word word"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "1.1word word"
+                 }
+                ]
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://example.invalid/picture",
+                  "width": 400,
+                  "height": 225
+                 },
+                 {
+                  "url": "https://example.invalid/picture",
+                  "width": 800,
+                  "height": 450
+                 },
+                 {
+                  "url": "https://example.invalid/picture",
+                  "width": 853,
+                  "height": 479
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:57"
+                 }
+                ]
+               },
+               "selected": true,
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "id5",
+                 "params": "params6",
+                 "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                   "hasPersistentPlaylistPanel": true,
+                   "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                  }
+                 }
+                }
+               },
+               "videoId": "id5",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "text3"
+                 }
+                ]
+               },
+               "canReorder": true,
+               "queueNavigationEndpoint": {
+                "queueAddEndpoint": {
+                 "queueTarget": {
+                  "videoId": "id5"
+                 },
+                 "queueInsertPosition": "text7",
+                 "params": "params8"
+                }
+               }
+              }
+             },
+             {
+              "automixPreviewVideoRenderer": {
+               "content": {
+                "automixPlaylistVideoRenderer": {
+                 "navigationEndpoint": {
+                  "watchPlaylistEndpoint": {
+                   "playlistId": "RDAMVMid9",
+                   "params": "params10"
+                  }
+                 },
+                 "automixMode": "text11"
+                }
+               }
+              }
+             }
+            ],
+            "isInfinite": false,
+            "shuffleToggleButton": {
+             "toggleButtonRenderer": {
+              "defaultIcon": {
+               "iconType": "MUSIC_SHUFFLE"
+              },
+              "defaultServiceEndpoint": {
+               "watchPlaylistEndpoint": {
+                "params": "params12"
+               }
+              },
+              "toggledIcon": {
+               "iconType": "MUSIC_SHUFFLE"
+              },
+              "toggledServiceEndpoint": {
+               "watchPlaylistEndpoint": {
+                "params": "params13"
+               }
+              }
+             }
+            }
+           }
+          },
+          "hack": true,
+          "musicQueueConfig": {},
+          "header": {
+           "musicQueueHeaderRenderer": {
+            "title": {
+             "runs": [
+              {
+               "text": "text14"
+              }
+             ]
+            },
+            "subtitle": {
+             "runs": [
+              {
+               "text": "text15"
+              }
+             ]
+            },
+            "buttons": [
+             {
+              "chipCloudChipRenderer": {
+               "style": {
+                "styleType": "text16"
+               },
+               "text": {
+                "runs": [
+                 {
+                  "text": "text17"
+                 }
+                ]
+               },
+               "navigationEndpoint": {
+                "modalEndpoint": {
+                 "modal": {
+                  "modalWithTitleAndButtonRenderer": {
+                   "title": {
+                    "runs": [
+                     {
+                      "text": "text18"
+                     }
+                    ]
+                   },
+                   "content": {
+                    "runs": [
+                     {
+                      "text": "text19"
+                     }
+                    ]
+                   },
+                   "button": {
+                    "buttonRenderer": {
+                     "style": "STYLE_BLUE_TEXT",
+                     "isDisabled": false,
+                     "text": {
+                      "runs": [
+                       {
+                        "text": "text20"
+                       }
+                      ]
+                     },
+                     "navigationEndpoint": {
+                      "signInEndpoint": {
+                       "hack": true
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "saveQueueToPlaylistCommand": {}
+               },
+               "icon": {
+                "iconType": "ADD_TO_PLAYLIST"
+               },
+               "isSelected": false,
+               "uniqueId": "id21"
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      },
+      {
+       "tabRenderer": {
+        "endpoint": {
+         "browseEndpoint": {
+          "browseId": "id22",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_TRACK_LYRICS"
+           }
+          }
+         }
+        },
+        "title": "text23"
+       }
+      },
+      {
+       "tabRenderer": {
+        "title": "text24",
+        "content": {
+         "sectionListRenderer": {
+          "continuations": [
+           {
+            "reloadContinuationData": {
+             "continuation": "id25"
+            }
+           }
+          ],
+          "targetId": "id5"
+         }
+        }
+       }
+      },
+      {
+       "tabRenderer": {
+        "endpoint": {
+         "browseEndpoint": {
+          "browseId": "id26",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_TRACK_RELATED"
+           }
+          }
+         }
+        },
+        "title": "text27"
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "currentVideoEndpoint": {
+  "watchEndpoint": {
+   "videoId": "id5",
+   "ustreamerConfig": "text28"
+  }
+ },
+ "playerOverlays": {
+  "playerOverlayRenderer": {
+   "browserMediaSession": {
+    "browserMediaSessionRenderer": {
+     "thumbnailDetails": {
+      "thumbnails": [
+       {
+        "url": "https://example.invalid/picture",
+        "width": 400,
+        "height": 225
+       },
+       {
+        "url": "https://example.invalid/picture",
+        "width": 800,
+        "height": 450
+       },
+       {
+        "url": "https://example.invalid/picture",
+        "width": 853,
+        "height": 479
+       }
+      ]
+     }
+    }
+   },
+   "videoActionBar": {
+    "videoActionBarViewModel": {
+     "buttons": [
+      {
+       "buttonViewModel": {
+        "segmentedLikeDislikeButtonViewModel": {
+         "likeButtonViewModel": {
+          "likeButtonViewModel": {
+           "toggleButtonViewModel": {
+            "toggleButtonViewModel": {
+             "defaultButtonViewModel": {
+              "buttonViewModel": {
+               "iconName": "LIKE",
+               "title": "1.1word",
+               "onTap": {
+                "innertubeCommand": {
+                 "modalEndpoint": {
+                  "modal": {
+                   "modalWithTitleAndButtonRenderer": {
+                    "title": {
+                     "runs": [
+                      {
+                       "text": "text29"
+                      }
+                     ]
+                    },
+                    "content": {
+                     "runs": [
+                      {
+                       "text": "text30"
+                      }
+                     ]
+                    },
+                    "button": {
+                     "buttonRenderer": {
+                      "style": "STYLE_BLUE_TEXT",
+                      "isDisabled": false,
+                      "text": {
+                       "runs": [
+                        {
+                         "text": "text20"
+                        }
+                       ]
+                      },
+                      "navigationEndpoint": {
+                       "signInEndpoint": {
+                        "hack": true
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               "accessibilityText": "text31",
+               "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+               "type": "text32",
+               "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+               "useYoutubeLoggingDirectives": true,
+               "shouldLogGestures": true
+              }
+             },
+             "toggledButtonViewModel": {
+              "buttonViewModel": {
+               "iconName": "LIKE_SELECTED",
+               "title": "1.1word",
+               "accessibilityText": "text33",
+               "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+               "type": "text32",
+               "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+               "useYoutubeLoggingDirectives": true,
+               "shouldLogGestures": true
+              }
+             },
+             "isToggled": false,
+             "isTogglingDisabled": true
+            }
+           },
+           "likeStatusEntityKey": "text34",
+           "likeStatusEntity": {
+            "key": "text34",
+            "likeStatus": "INDIFFERENT"
+           }
+          }
+         },
+         "dislikeButtonViewModel": {
+          "dislikeButtonViewModel": {
+           "toggleButtonViewModel": {
+            "toggleButtonViewModel": {
+             "defaultButtonViewModel": {
+              "buttonViewModel": {
+               "iconName": "DISLIKE",
+               "onTap": {
+                "innertubeCommand": {
+                 "modalEndpoint": {
+                  "modal": {
+                   "modalWithTitleAndButtonRenderer": {
+                    "title": {
+                     "runs": [
+                      {
+                       "text": "text35"
+                      }
+                     ]
+                    },
+                    "content": {
+                     "runs": [
+                      {
+                       "text": "text36"
+                      }
+                     ]
+                    },
+                    "button": {
+                     "buttonRenderer": {
+                      "style": "STYLE_BLUE_TEXT",
+                      "isDisabled": false,
+                      "text": {
+                       "runs": [
+                        {
+                         "text": "text20"
+                        }
+                       ]
+                      },
+                      "navigationEndpoint": {
+                       "signInEndpoint": {
+                        "hack": true
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               "accessibilityText": "text37",
+               "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+               "type": "text32",
+               "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+               "useYoutubeLoggingDirectives": true,
+               "shouldLogGestures": true
+              }
+             },
+             "toggledButtonViewModel": {
+              "buttonViewModel": {
+               "iconName": "DISLIKE_SELECTED",
+               "accessibilityText": "text38",
+               "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+               "type": "text32",
+               "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+               "useYoutubeLoggingDirectives": true,
+               "shouldLogGestures": true
+              }
+             },
+             "isToggled": false,
+             "isTogglingDisabled": true
+            }
+           },
+           "dislikeEntityKey": "text34"
+          }
+         },
+         "likeCountEntity": {
+          "key": "text39",
+          "likeCountIfLikedNumber": "1111111",
+          "likeCountIfDislikedNumber": "1111111",
+          "likeCountIfIndifferentNumber": "1111111"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "videoReporting": {
+  "reportFormModalRenderer": {
+   "optionsSupportedRenderers": {
+    "optionsRenderer": {
+     "items": [
+      {
+       "optionSelectableItemRenderer": {
+        "text": {
+         "runs": [
+          {
+           "text": "text40"
+          }
+         ]
+        },
+        "submitEndpoint": {
+         "flagEndpoint": {
+          "flagAction": "text41"
+         }
+        },
+        "clickCommands": [
+         {
+          "modifyReportFormCommand": {
+           "action": "text42"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "optionSelectableItemRenderer": {
+        "text": {
+         "runs": [
+          {
+           "text": "text43"
+          }
+         ]
+        },
+        "submitEndpoint": {
+         "flagEndpoint": {
+          "flagAction": "text44"
+         }
+        },
+        "clickCommands": [
+         {
+          "modifyReportFormCommand": {
+           "action": "text42"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "optionSelectableItemRenderer": {
+        "text": {
+         "runs": [
+          {
+           "text": "text45"
+          }
+         ]
+        },
+        "submitEndpoint": {
+         "flagEndpoint": {
+          "flagAction": "text46"
+         }
+        },
+        "clickCommands": [
+         {
+          "modifyReportFormCommand": {
+           "action": "text47"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "title": {
+    "runs": [
+     {
+      "text": "text48"
+     }
+    ]
+   },
+   "submitButton": {
+    "buttonRenderer": {
+     "style": "STYLE_BRAND",
+     "isDisabled": true,
+     "text": {
+      "runs": [
+       {
+        "text": "text49"
+       }
+      ]
+     }
+    }
+   },
+   "cancelButton": {
+    "buttonRenderer": {
+     "style": "STYLE_TEXT",
+     "isDisabled": false,
+     "text": {
+      "runs": [
+       {
+        "text": "text50"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "queueContextParams": "text51"
+}

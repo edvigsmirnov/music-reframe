@@ -6,11 +6,17 @@ export const PORT_MESSAGE = "music-reframe-port";
 export const REQUEST_PATHS = [
   "/account/account_menu",
   "/browse",
+  "/like/dislike",
+  "/like/like",
+  "/like/removelike",
   "/music/get_queue",
   "/music/get_search_suggestions",
   "/navigation/resolve_url",
   "/next",
+  "/player",
   "/search",
+  "/subscription/subscribe",
+  "/subscription/unsubscribe",
 ] as const;
 export type RequestPath = (typeof REQUEST_PATHS)[number];
 
@@ -36,6 +42,10 @@ export type Calls = {
   seek: { send: { seconds: number }; answer: null };
   setVolume: { send: { percent: number }; answer: null };
   setMuted: { send: boolean; answer: null };
+  /** The page repeats the playing song by itself; a jump to another song still works. */
+  setRepeatOne: { send: boolean; answer: null };
+  /** Captions show in the video. */
+  setCaptions: { send: boolean; answer: null };
 };
 export type CallName = keyof Calls;
 
@@ -50,6 +60,9 @@ export type PlayerState = {
   durationSeconds: number;
   volumePercent: number;
   isMuted: boolean;
+  /** Whether the playing song has captions. */
+  hasCaptions: boolean;
+  areCaptionsOn: boolean;
 };
 
 export type PageEvent =

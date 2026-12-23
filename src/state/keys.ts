@@ -6,6 +6,10 @@ export const SHORTCUTS: [keys: string, meaning: string][] = [
   ["Space", texts.keys.togglePlaying],
   ["Shift + →", texts.keys.next],
   ["Shift + ←", texts.keys.previous],
+  ["S", texts.keys.shuffle],
+  ["R", texts.keys.repeat],
+  ["L", texts.keys.like],
+  ["C", texts.keys.captions],
   ["↑ ↓", texts.keys.move],
   ["Shift + ↑ ↓", texts.keys.extend],
   ["Ctrl + A", texts.keys.selectAll],
@@ -22,6 +26,15 @@ const actions: Record<string, (app: App) => void> = {
   " ": ({ player }) => player.togglePlaying(),
   "Shift+ArrowRight": ({ player }) => player.next(),
   "Shift+ArrowLeft": ({ player }) => player.previous(),
+  s: ({ player }) => player.toggleShuffle(),
+  r: ({ player }) => player.switchRepeat(),
+  l: ({ player, reactions, isSignedIn }) => {
+    const song = player.song.value;
+    if (song && isSignedIn) reactions.toggleLike(song, "like");
+  },
+  c: ({ player }) => {
+    if (player.state.value.hasCaptions) player.toggleCaptions();
+  },
   ArrowDown: ({ lists }) => lists.songView.value?.moveFocus(1, false),
   ArrowUp: ({ lists }) => lists.songView.value?.moveFocus(-1, false),
   "Shift+ArrowDown": ({ lists }) => lists.songView.value?.moveFocus(1, true),
@@ -75,6 +88,7 @@ export function pressKey(event: KeyboardEvent, app: App, screen: ParentNode & Do
     if (name === "Escape") focused.blur();
     // A text field keeps its keys, and a slider those that move it.
     if (focused.type === "search" || name.startsWith("Arrow")) return;
+    if (focused.type === "checkbox" && name === " ") return;
   }
   const goal = goals[name];
   if (goal) {
@@ -91,6 +105,8 @@ export function pressKey(event: KeyboardEvent, app: App, screen: ParentNode & Do
   const action = actions[name];
   if (!action || isPressingButton) return;
   event.preventDefault();
+  // A held key repeats. That may move along songs, but not switch something on and off.
+  if (event.repeat && !name.includes("Arrow")) return;
   action(app);
 }
 

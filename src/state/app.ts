@@ -1,19 +1,27 @@
-import { computed, type ReadonlySignal, type Signal, signal } from "@preact/signals";
+import { computed, effect, type ReadonlySignal, type Signal, signal, untracked } from "@preact/signals";
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import { Albums } from "../library/albums.ts";
 import { Artists } from "../library/artists.ts";
+import { Follows } from "../library/follows.ts";
 import { LibraryPlaces } from "../library/library-places.ts";
+import { Likes } from "../library/likes.ts";
+import { NewReleases } from "../library/new-releases.ts";
 import { Playlists } from "../library/playlists.ts";
+import { Radio, radioOfSong } from "../library/radio.ts";
+import { Recommendations } from "../library/recommendations.ts";
 import { Search } from "../library/search.ts";
+import { SongDetails, type SongPart } from "../library/song-details.ts";
 import { type SongList, SongLists } from "../library/song-lists.ts";
 import { YouTubeMusic } from "../library/youtube-music.ts";
 import type { PageLink } from "../page-link.ts";
+import { HeardSongs } from "../player/heard-songs.ts";
 import { Player } from "../player/player.ts";
 import { findOwnSongs, matchesWords, type OwnSong } from "../rules/matching.ts";
 import {
   browseIdOf,
   isSamePlace,
+  LIKED_MUSIC,
   listsSongs,
   type MusicPlace,
   type Place,
@@ -23,16 +31,22 @@ import {
 } from "../rules/places.ts";
 import { orderPlaylists } from "../rules/playlist-order.ts";
 import { type Presence, presenceIn } from "../rules/same-song.ts";
+import { randomOrder, spreadOrder } from "../rules/shuffle.ts";
 import type { RecordStore } from "../storage/storage.ts";
 import { texts } from "../texts/en.ts";
 import type { Account, Found, PlaylistInfo, Song } from "../youtube/types.ts";
+import { Dragging } from "./dragging.ts";
 import { LibraryView } from "./library-view.ts";
 import { ListView } from "./list-view.ts";
 import { Menu } from "./menu.ts";
 import { Messages } from "./messages.ts";
 import { type BrowserHistory, OpenLists } from "./open-lists.ts";
 import { translateAddress } from "./page-address.ts";
-import { type Detail, RightSide } from "./right-side.ts";
+import { QueueActions } from "./queue-actions.ts";
+import { Reactions } from "./reactions.ts";
+import { RecommendedView } from "./recommended-view.ts";
+import { ReleasesView } from "./releases-view.ts";
+import { type DetailKind, RightSide } from "./right-side.ts";
 import { SearchField } from "./search-field.ts";
 import type { Settings } from "./settings.ts";
 
@@ -49,6 +63,9 @@ export type Surroundings = {
   showNormalPage(): void;
 };
 
+/** A detail that its kind and id are enough to open. */
+type DetailExceptSong = { kind: Exclude<DetailKind, "song">; id: string };
+
 export type Dialog = "settings" | "keys";
 
 export type App = {
@@ -57,9 +74,15 @@ export type App = {
   readonly playlists: Playlists;
   readonly albums: Albums;
   readonly artists: Artists;
+  readonly newReleases: NewReleases;
+  readonly recommendations: Recommendations;
   readonly search: Search;
+  readonly songDetails: SongDetails;
   readonly searchField: SearchField;
   readonly player: Player;
+  readonly queueActions: QueueActions;
+  readonly reactions: Reactions;
+  readonly dragging: Dragging;
   readonly lists: OpenLists;
   readonly right: RightSide;
   readonly menu: Menu;
@@ -81,17 +104,23 @@ export type App = {
   followHistory(): Promise<void>;
   /** Shows a place in the middle. */
   openList(place: Place): void;
-  /** Shows something in the right column, beside the open list. */
-  openDetail(detail: Detail): void;
-  /** Plays the open list in the order on screen, from the row at `index`. */
-  playView(view: ListView, index: number): void;
-  /** Plays a list as it is, whether it is open or not. */
+  /** Shows a place, a search or a mood in the right column, beside the open list. */
+  openDetail(detail: DetailExceptSong): void;
+  /** Shows a song in the right column, with the part chosen last unless one is given. */
+  openSong(song: Song, part?: SongPart): void;
+  /** Plays the open list in the order on screen, from the row at `index`; without one it starts as shuffle says. */
+  playView(view: ListView, index?: number): void;
+  /** Turns shuffle on and plays the open list. */
+  shuffleView(view: ListView): void;
+  /** Plays a list as it is, whether it is open or not; without `index` it starts as shuffle says. */
   playPlace(place: MusicPlace, index?: number): Promise<void>;
+  /** Turns shuffle on and plays a list. */
+  shufflePlace(place: MusicPlace): Promise<void>;
   /** Plays songs that are all there; those after the one at `index` follow. */
   playSongs(songs: Song[], index: number, title: string, place?: Place): Promise<void>;
   /** Shows YouTube Music's own page at the open list. The music goes on. */
   showNormalPage(): void;
-  /** Shows YouTube Music's own settings, which open only in its own page. */
+  /** Opens the window with YouTube Music's own settings, which the page draws above our screen. */
   showPageSettings(): void;
   /** Tells where YouTube's video belongs on screen; null hides it. */
   placeVideo(box: DOMRect | null): void;
@@ -108,12 +137,41 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
 
   const search = new Search(youtube);
 
-  const player = new Player(link);
+  const heard = new HeardSongs(store, accountKey ?? SIGNED_OUT_KEY);
+  heard.load();
+  const player = new Player(link, {
+    mix: (songs) =>
+      settings.shuffleKind.value === "random"
+        ? randomOrder(songs, Math.random)
+        : spreadOrder(songs, heard.forOrderOf(songs), Math.random),
+    similarTo: ({ videoId }) => (settings.isAutoplayOn.value ? new Radio(youtube, radioOfSong(videoId)) : null),
+    onStart: ({ videoId }) => heard.add(videoId),
+  });
   link.listen((event) => player.hear(event));
+  effect(() => {
+    if (settings.isAutoplayOn.value) untracked(() => player.continueAtEnd());
+  });
+  const messages = new Messages();
 
   const libraryPlaces = new LibraryPlaces(youtube, store, accountKey ?? SIGNED_OUT_KEY);
   const songLists = new SongLists(playlists, albums, artists);
+  const likes = new Likes(youtube, playlists);
+  const follows = new Follows(youtube, artists, libraryPlaces);
+  const newReleases = new NewReleases(
+    { youtube, albums, library: libraryPlaces, follows },
+    store,
+    accountKey ?? SIGNED_OUT_KEY,
+  );
+  const recommendations = new Recommendations(youtube, store, accountKey ?? SIGNED_OUT_KEY);
+  const reactions = new Reactions({ likes, follows, newReleases, messages });
+  const queueActions = new QueueActions({ player, youtube, songLists, albums, artists, messages });
   const makeView = (place: Place) => {
+    if (place.kind === "page") {
+      if (place.id === "releases") return new ReleasesView(newReleases);
+      const view = new RecommendedView({ recommendations, settings });
+      view.open();
+      return view;
+    }
     if (!listsSongs(place)) {
       libraryPlaces.open(place.id);
       return new LibraryView(place, libraryPlaces.section(place.id), () => libraryPlaces.read(place.id));
@@ -133,6 +191,9 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
 
   const account = signal<Account | null>(null);
   if (accountKey) {
+    // The hearts and the follow buttons need both, wherever they show.
+    playlists.open(LIKED_MUSIC);
+    libraryPlaces.open("followed");
     playlists.openList().then(() => playlists.readMissing());
     youtube.account().then(
       (found) => {
@@ -148,9 +209,36 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     if (accountKey) playlists.refreshList();
   };
   const sources = { playlist: playlists, album: albums, artist: artists };
-  const openDetail = (detail: Detail) => {
+  const songDetails = new SongDetails(youtube);
+  const openSong = (song: Song, part?: SongPart) => {
+    if (part) settings.songPart.value = part;
+    songDetails.remember(song);
+    right.open({ kind: "song", id: song.videoId });
+  };
+  /** The id of the opened song; null while something else is open. */
+  const openedSongId = computed(() => {
+    const detail = right.current.value?.detail;
+    return detail?.kind === "song" ? detail.id : null;
+  });
+  effect(() => {
+    const id = openedSongId.value;
+    const part = settings.songPart.value;
+    if (id) untracked(() => songDetails.open(id, part));
+  });
+  // Opened details of the playing song go along with the music.
+  let playingId: string | undefined;
+  effect(() => {
+    const song = player.song.value;
+    const lastId = playingId;
+    playingId = song?.videoId;
+    if (!song || !lastId || song.videoId === lastId || openedSongId.peek() !== lastId) return;
+    songDetails.remember(song);
+    right.replace({ kind: "song", id: song.videoId });
+  });
+  const openDetail = (detail: DetailExceptSong) => {
     right.open(detail);
     if (detail.kind === "search") search.open(detail.id, null);
+    else if (detail.kind === "mood") recommendations.openMood(detail.id);
     else sources[detail.kind].open(detail.id);
   };
   const openSearchOf = (address: string) => {
@@ -184,17 +272,32 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     return entries ? presenceIn(entries.map(({ song }) => song)) : () => null;
   });
 
-  /** Plays the songs of a list that are there, and puts the others behind them once they have arrived. */
-  const play = async (place: SongPlace, list: SongList, songs: () => Song[], index: number) => {
+  /**
+   * Plays the songs of a list that are there, and brings the others in once they have arrived. "shuffled" starts with
+   * any song, and so does no index while shuffle is on.
+   */
+  const play = async (place: SongPlace, list: SongList, songs: () => Song[], from: number | "shuffled" | undefined) => {
     const { playlist, isComplete } = list.content.value;
     if (!playlist) return;
     const title = place.kind === "library" ? texts.librarySources[place.id] : playlist.title;
     const source = { title, place };
-    await player.playFrom(songs(), index, source);
+    const isMixed = from === "shuffled" || (from === undefined && player.isShuffled.value);
+    if (isMixed) await player.playShuffled(songs(), source, !isComplete);
+    else await player.playFrom(songs(), from ?? 0, source, !isComplete);
     if (isComplete) return;
     // Waits for the reading that is under way; reading the list again would ask for its first songs twice.
     await list.open();
     await player.extend(songs(), source);
+  };
+
+  const playRows = async (view: ListView, from: number | "shuffled" | undefined) => {
+    const rows = view.keepArrangement();
+    await play(view.place, view.list, () => rows().map(({ entry }) => entry.song), from);
+  };
+  const playList = async (place: MusicPlace, from: number | "shuffled" | undefined) => {
+    const list = songLists.of(place);
+    await list.openStart();
+    await play(place, list, () => list.content.value.playlist?.entries.map(({ song }) => song) ?? [], from);
   };
 
   /** The list the page itself shows; at the start both show the place of the address. */
@@ -207,13 +310,19 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     playlists,
     albums,
     artists,
+    newReleases,
+    recommendations,
     search,
+    songDetails,
     searchField,
     player,
+    queueActions,
+    reactions,
+    dragging: new Dragging(),
     lists,
     right,
     menu: new Menu(),
-    messages: new Messages(),
+    messages,
     dialog: signal(null),
     account,
     orderedPlaylists: computed(() => {
@@ -236,6 +345,10 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
       pagePlace = placeOf(address);
       lists.start(null);
       openSearchOf(address);
+      if (!accountKey) return;
+      // Likes and followed artists can have changed on the normal page.
+      playlists.read(LIKED_MUSIC);
+      libraryPlaces.read("followed");
     },
     async followHistory() {
       await translateAddress(history, youtube);
@@ -243,15 +356,11 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     },
     openList,
     openDetail,
-    async playView(view, index) {
-      const rows = view.keepArrangement();
-      await play(view.place, view.list, () => rows().map(({ entry }) => entry.song), index);
-    },
-    async playPlace(place, index = 0) {
-      const list = songLists.of(place);
-      await list.openStart();
-      await play(place, list, () => list.content.value.playlist?.entries.map(({ song }) => song) ?? [], index);
-    },
+    openSong,
+    playView: (view, index) => playRows(view, index),
+    shuffleView: (view) => playRows(view, "shuffled"),
+    playPlace: (place, index) => playList(place, index),
+    shufflePlace: (place) => playList(place, "shuffled"),
     playSongs,
     placeVideo,
     showNormalPage() {
@@ -263,8 +372,6 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
       surroundings.showNormalPage();
     },
     showPageSettings() {
-      link.call("showPageBar", null);
-      surroundings.showNormalPage();
       link.call("openPageSettings", null);
     },
   };
@@ -273,7 +380,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
 /** The playlist opened last, or Liked Music, which every account has. */
 function lastOpened(settings: Settings): string {
   const opened = Object.entries(settings.playlistOpenedAt.value).toSorted(([, a], [, b]) => b - a);
-  return opened[0]?.[0] ?? "LM";
+  return opened[0]?.[0] ?? LIKED_MUSIC;
 }
 
 const AppContext = createContext<App | null>(null);

@@ -1,8 +1,10 @@
 import { batch, type ReadonlySignal, type Signal, signal } from "@preact/signals";
+import { LIKED_MUSIC } from "../rules/places.ts";
 import { type RecordStore, Shelf } from "../storage/storage.ts";
 import type { PlaylistStart } from "../youtube/playlist.ts";
-import type { Entry, PlaylistInfo } from "../youtube/types.ts";
+import type { Entry, PlaylistInfo, Song } from "../youtube/types.ts";
 import { waitFor } from "./wait-for.ts";
+import { withoutLike } from "./without-like.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
 const MINUTE_MS = 60_000;
@@ -37,6 +39,8 @@ type Known = {
   stored: StoredPlaylist | null;
   loading?: Promise<void>;
   reading?: Promise<void>;
+  /** Whether the user changed the playlist since the last reading began, so its answers may be older. */
+  hasChanged?: boolean;
 };
 
 /** The playlists of one account: the stored copy at once, the fresh one after it. */
@@ -137,6 +141,21 @@ export class Playlists {
     }
   }
 
+  /** Carries a like over to the copy of Liked Music, where the song liked last stands first. */
+  async keepLiked(song: Song, isLiked: boolean): Promise<void> {
+    const known = this.#get(LIKED_MUSIC);
+    known.hasChanged = true;
+    await this.#load(LIKED_MUSIC, known);
+    // Without a whole copy the next reading brings the change.
+    if (!known.stored) return;
+    const { playlist } = known.stored;
+    const others = playlist.entries.filter((entry) => entry.song.videoId !== song.videoId);
+    const liked: Entry = { entryId: `liked-${song.videoId}`, song: { ...song, like: "like" } };
+    const entries = isLiked ? [liked, ...others] : others;
+    const songCount = playlist.songCount && playlist.songCount + entries.length - playlist.entries.length;
+    await this.#keep(LIKED_MUSIC, known, { ...known.stored, playlist: { ...playlist, songCount, entries } });
+  }
+
   #get(id: string): Known {
     let known = this.#known.get(id);
     if (!known) {
@@ -149,14 +168,17 @@ export class Playlists {
   #load(id: string, known: Known): Promise<void> {
     known.loading ??= this.#songs.read(id).then((stored) => {
       if (!stored || known.stored) return;
-      known.stored = stored;
-      known.state.value = { playlist: stored.playlist, isComplete: true, problem: null };
+      const entries = stored.playlist.entries.map((entry) => ({ ...entry, song: withoutLike(entry.song) }));
+      const playlist = { ...stored.playlist, entries };
+      known.stored = { ...stored, playlist };
+      known.state.value = { playlist, isComplete: true, problem: null };
     });
     return known.loading;
   }
 
-  async #read(id: string, known: Known) {
+  async #read(id: string, known: Known): Promise<void> {
     await this.#load(id, known);
+    known.hasChanged = false;
     try {
       const { songs, ...head } = await this.#youtube.playlistStart(id);
       const checkedAt = this.#now();
@@ -174,6 +196,8 @@ export class Playlists {
         entries = [...entries, ...page.items];
         next = page.next;
       }
+      // The parts read before and after a change can miss a song or hold one twice.
+      if (known.hasChanged) return this.#read(id, known);
       await this.#keep(id, known, { playlist: { id, ...head, entries }, checkedAt, readAt: checkedAt });
     } catch (error) {
       known.state.value = { ...known.state.value, problem: problemOf(error) };
