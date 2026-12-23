@@ -5,7 +5,7 @@ import type { Release } from "../../src/library/new-releases.ts";
 import { ReleasesView } from "../../src/state/releases-view.ts";
 
 const release = (id: string, kind: string, isSeen = true): Release => ({
-  album: { id, title: id, cover: null, kind, year: 2026, artists: [] },
+  album: { id, title: id, cover: null, kind, year: 2026, artists: [], playlistId: null },
   day: "2026-12-20",
   artistIds: ["artist"],
   isSeen,

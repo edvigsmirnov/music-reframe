@@ -37,17 +37,20 @@ export class Albums {
     return this.#get(id);
   }
 
-  /** For an album the user opens: it does not wait for the others, nor for a minute after a failure. */
-  async open(id: string): Promise<void> {
+  /**
+   * For an album the user opens: it does not wait for the others, nor for a minute after a failure. It is there
+   * sooner when the playlist YouTube Music keeps for it is given.
+   */
+  async open(id: string, playlistId: string | null = null): Promise<void> {
     await this.#load([id]);
-    if (!this.#isKnown(id)) await this.read(id);
+    if (!this.#isKnown(id)) await this.read(id, playlistId);
   }
 
   /** Asks YouTube Music for an album again; the copy on screen stays until the answer is there. */
-  read(id: string): Promise<void> {
+  read(id: string, playlistId: string | null = null): Promise<void> {
     let reading = this.#reading.get(id);
     if (!reading) {
-      reading = this.#read(id).finally(() => this.#reading.delete(id));
+      reading = this.#read(id, playlistId).finally(() => this.#reading.delete(id));
       this.#reading.set(id, reading);
     }
     return reading;
@@ -87,9 +90,9 @@ export class Albums {
     this.#running--;
   }
 
-  async #read(id: string) {
+  async #read(id: string, playlistId: string | null) {
     try {
-      const album = await this.#youtube.album(id);
+      const album = await this.#youtube.album(id, playlistId);
       this.#get(id).value = { album, problem: null };
       await this.#shelf.writeCopy(id, album);
     } catch (error) {

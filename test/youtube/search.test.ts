@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findPart, UnreadableAnswer } from "../../src/youtube/answer.ts";
+import { readFoundCard } from "../../src/youtube/found.ts";
 import {
   readMoreFound,
   readSearch,
@@ -10,6 +11,7 @@ import {
 } from "../../src/youtube/search.ts";
 import type { Found } from "../../src/youtube/types.ts";
 import { recordedAnswer, without } from "../answers.ts";
+import { albumButton, pageEndpoint } from "../pretend/answers.ts";
 
 const answer = recordedAnswer("signed-out-search");
 const nameOf = (found: Found) =>
@@ -36,11 +38,12 @@ test("the best result carries its artist and its length", () => {
   assert.equal(best.song.seconds, 237);
 });
 
-test("a found album says its kind, its artist and its year", () => {
+test("a found album says its kind, its artist, its year and its own playlist", () => {
   const album = readSearch(answer).find(({ kind }) => kind === "album");
   assert.ok(album?.kind === "album");
-  const { kind, artists, year } = album.album;
+  const { kind, artists, year, playlistId } = album.album;
   assert.deepEqual([kind, artists, year], ["Single", [{ id: "UCid8", name: "text7" }], 1111]);
+  assert.equal(playlistId, "OLAK5uy_id45");
 });
 
 test("a found playlist has its id without VL and the line below its name", () => {
@@ -84,6 +87,17 @@ function searchPage(...sections: object[]) {
   const content = { sectionListRenderer: { contents: [about, ...sections] } };
   return { contents: { tabbedSearchResultsRenderer: { tabs: [{ tabRenderer: { content } }] } } };
 }
+
+test("an album that is the best result names its own playlist", () => {
+  const title = { runs: [{ text: "Tide Tables", navigationEndpoint: pageEndpoint("MPREb_one", "ALBUM") }] };
+  const card = readFoundCard({
+    title,
+    subtitle: { runs: [{ text: "Album" }] },
+    thumbnailOverlay: albumButton("MPREb_one"),
+  });
+  assert.ok(card !== "unreadable" && card?.kind === "album");
+  assert.equal(card.album.playlistId, "OLAK5uy_MPREb_one");
+});
 
 test("a search that found nothing gives an empty list", () => {
   const message = { messageRenderer: { text: { runs: [{ text: "No results for " }, { text: "abc" }] } } };

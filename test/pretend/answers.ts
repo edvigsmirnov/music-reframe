@@ -289,8 +289,16 @@ export function tile(coverName: string, title: string, navigationEndpoint: objec
     },
   };
 }
-export const albumTile = ({ id, title, type, year }: DemoAlbum, saysKind: boolean) =>
-  tile(id, title, pageEndpoint(id, "ALBUM"), ...(saysKind ? [{ text: type }, DOT] : []), { text: String(year) });
+export function albumTile({ id, title, type, year }: DemoAlbum, saysKind: boolean) {
+  const facts = [...(saysKind ? [{ text: type }, DOT] : []), { text: String(year) }];
+  const { musicTwoRowItemRenderer } = tile(id, title, pageEndpoint(id, "ALBUM"), ...facts);
+  return { musicTwoRowItemRenderer: { ...musicTwoRowItemRenderer, thumbnailOverlay: albumButton(id) } };
+}
+/** The button on the picture of an album that plays it. */
+export const albumButton = (id: string) => {
+  const playNavigationEndpoint = { watchPlaylistEndpoint: { playlistId: ALL_SONGS + id } };
+  return { musicItemThumbnailOverlayRenderer: { content: { musicPlayButtonRenderer: { playNavigationEndpoint } } } };
+};
 export const videoTile = (video: DemoSong) =>
   tile(video.album.id, video.title, watchEndpoint(video), ...artistRuns(video), DOT, { text: "3.4M views" });
 export const artistTile = ({ id, name }: DemoArtist) => tile(id, name, pageEndpoint(id, "ARTIST"), LISTENERS);
@@ -420,7 +428,10 @@ export function foundRow(found: DemoFound, saysKind: boolean) {
   if (found.kind === "album") {
     const { id, title, type, artist, year } = found.album;
     const facts = runs({ text: type }, DOT, pageRun(artist.name, artist.id), DOT, { text: String(year) });
-    return row(id, { text: title }, facts, { navigationEndpoint: pageEndpoint(id, "ALBUM") });
+    return row(id, { text: title }, facts, {
+      navigationEndpoint: pageEndpoint(id, "ALBUM"),
+      overlay: albumButton(id),
+    });
   }
   if (found.kind === "playlist") {
     const { id, title, owner } = found.playlist;

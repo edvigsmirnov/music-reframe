@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { Albums } from "../../src/library/albums.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { MemoryStore } from "../memory-store.ts";
+import { ALL_SONGS } from "../pretend/answers.ts";
 import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 function setUp() {
@@ -123,6 +124,53 @@ test("an album longer than one answer of its playlist holds all its recordings",
     albums.album(made.id).value.album?.songs.map(({ videoId }) => videoId),
     made.songs.map(({ id }) => id),
   );
+});
+
+test("an album opened with its playlist asks for its page and its recordings before either answer", async () => {
+  const { youtube, start } = setUp();
+  const made = albumWithVideo(youtube);
+  const playlistId = ALL_SONGS + made.id;
+  const albums = start();
+  const { pages, answer } = youtube.holdAnswers();
+  const opening = albums.open(made.id, playlistId);
+  await new Promise(setImmediate);
+  assert.deepEqual(pages.toSorted(), [made.id, `VL${playlistId}`].toSorted());
+  answer();
+  await opening;
+  assert.equal(youtube.requests.length, 2);
+  assert.deepEqual(
+    albums.album(made.id).value.album?.songs.map(({ videoId }) => videoId),
+    made.songs.map(({ id }) => id),
+  );
+});
+
+test("an album opened with the playlist of another album still holds its own recordings", async () => {
+  const { youtube, start } = setUp();
+  const made = albumWithVideo(youtube);
+  const other = youtube.music.albums.find((album) => album !== made);
+  assert.ok(other, "there is another album");
+  const albums = start();
+  await albums.open(made.id, ALL_SONGS + other.id);
+  assert.deepEqual(
+    albums.album(made.id).value.album?.songs.map(({ videoId }) => videoId),
+    made.songs.map(({ id }) => id),
+  );
+});
+
+test("an album without videos opens although the answer for its playlist fails", async () => {
+  const { youtube, start, ids } = setUp();
+  const [id] = ids as [string];
+  youtube.music.videos.length = 0;
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+    if (browseId?.startsWith("VL")) throw new Error("refused");
+    return call(name, send);
+  };
+  const albums = start();
+  await albums.open(id, ALL_SONGS + id);
+  const { album, problem } = albums.album(id).value;
+  assert.deepEqual([album?.id, problem], [id, null]);
 });
 
 test("an album whose recordings do not arrive is asked for again at the next opening", async () => {

@@ -42,12 +42,12 @@ export type AlbumInfo = {
   kind: string | null;
   artists: Named[];
   year: number | null;
+  /** The playlist YouTube Music keeps for the album; null when it names none. */
+  playlistId: string | null;
 };
 
 export type Album = AlbumInfo & {
   songs: Song[];
-  /** The playlist YouTube Music keeps for the album; null when it names none. */
-  playlistId: string | null;
 };
 
 /** An artist or a playlist in a list, with the line YouTube Music writes below the name. */

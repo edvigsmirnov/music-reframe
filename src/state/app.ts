@@ -34,7 +34,7 @@ import { type Presence, presenceIn } from "../rules/same-song.ts";
 import { randomOrder, spreadOrder } from "../rules/shuffle.ts";
 import type { RecordStore } from "../storage/storage.ts";
 import { texts } from "../texts/en.ts";
-import type { Account, Found, PlaylistInfo, Song } from "../youtube/types.ts";
+import type { Account, AlbumInfo, Found, PlaylistInfo, Song } from "../youtube/types.ts";
 import { Dragging } from "./dragging.ts";
 import { LibraryView } from "./library-view.ts";
 import { ListView } from "./list-view.ts";
@@ -106,6 +106,8 @@ export type App = {
   openList(place: Place): void;
   /** Shows a place, a search or a mood in the right column, beside the open list. */
   openDetail(detail: DetailExceptSong): void;
+  /** Shows an album in the right column; it is there sooner than by its id alone. */
+  openAlbum(album: Pick<AlbumInfo, "id" | "playlistId">): void;
   /** Shows a song in the right column, with the part chosen last unless one is given. */
   openSong(song: Song, part?: SongPart): void;
   /** Plays the open list in the order on screen, from the row at `index`; without one it starts as shuffle says. */
@@ -241,6 +243,10 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     else if (detail.kind === "mood") recommendations.openMood(detail.id);
     else sources[detail.kind].open(detail.id);
   };
+  const openAlbum: App["openAlbum"] = ({ id, playlistId }) => {
+    right.open({ kind: "album", id });
+    albums.open(id, playlistId);
+  };
   const openSearchOf = (address: string) => {
     const typed = searchOf(address);
     if (typed) openDetail({ kind: "search", id: typed });
@@ -250,7 +256,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     player.playFrom(songs, index, { title, place: place ?? null });
   const openFound = (found: Found) => {
     if ("song" in found) playSongs([found.song], 0, found.song.title);
-    else if (found.kind === "album") openDetail({ kind: "album", id: found.album.id });
+    else if (found.kind === "album") openAlbum(found.album);
     else if (found.kind === "artist") openDetail({ kind: "artist", id: found.item.id });
     else openList({ kind: "playlist", id: found.item.id });
   };
@@ -356,6 +362,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     },
     openList,
     openDetail,
+    openAlbum,
     openSong,
     playView: (view, index) => playRows(view, index),
     shuffleView: (view) => playRows(view, "shuffled"),

@@ -187,7 +187,7 @@ export class NewReleases {
       if (problem === "unreachable") throw new Error(`no answer for the album ${albumId}`);
       return null;
     }
-    const { songs, playlistId, ...info } = album;
+    const { songs, ...info } = album;
     const today = this.#today();
     const day = (await this.#publishDay(album)) ?? (album.year === yearOf(today) ? today : `${album.year}-01-01`);
     const isSeen = isFirstTime && daysBefore(today, day) > NEW_AT_FIRST_DAYS;

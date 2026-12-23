@@ -35,7 +35,6 @@ export function readAlbum(answer: unknown, id: string): Album {
   const head = need(part(top, "musicResponsiveHeaderRenderer"), "the head of an album");
   // The line below the name reads "Album • 2019".
   const facts = list(head, "subtitle", "runs").map((run) => text(run, "text") ?? "");
-  const playlistId = text(findPart(head, "watchPlaylistEndpoint"), "playlistId");
   const album = {
     id,
     title: need(runsText(part(head, "title")), "the title of an album"),
@@ -43,9 +42,15 @@ export function readAlbum(answer: unknown, id: string): Album {
     kind: facts.find((fact) => !isYear(fact) && fact.trim() !== "•") ?? null,
     artists: readArtists(list(head, "straplineTextOne", "runs")),
     year: readYear(facts),
-    playlistId: playlistId?.startsWith("OLAK5uy_") ? playlistId : null,
+    playlistId: readAlbumPlaylist(head),
   };
   return { ...album, songs: readRows(answer).map((row, index) => readTrack(row, index, album)) };
+}
+
+/** The id of an album's own playlist, from the button that plays the album in `item`. */
+export function readAlbumPlaylist(item: unknown): string | null {
+  const playlistId = text(findPart(item, "watchPlaylistEndpoint"), "playlistId");
+  return playlistId?.startsWith("OLAK5uy_") ? playlistId : null;
 }
 
 const isYear = (text: string) => /^\d{4}$/.test(text);

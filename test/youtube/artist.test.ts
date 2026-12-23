@@ -69,6 +69,14 @@ test("a full list of releases names the kind and the year of each", () => {
   );
 });
 
+test("a release names its own playlist only where its button that plays it does", () => {
+  const releases = readReleases(recordedAnswer("signed-out-releases"));
+  assert.deepEqual(
+    releases.map(({ playlistId }) => playlistId),
+    ["OLAK5uy_id4", null, null],
+  );
+});
+
 for (const missing of ["header", "sectionListRenderer", "musicTwoRowItemRenderer", "pageType", "watchEndpoint"]) {
   test(`an artist without ${missing} is reported, not read as empty`, () => {
     assert.throws(() => readArtist(without(answer, missing), "UCone"), UnreadableAnswer);

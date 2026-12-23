@@ -98,27 +98,33 @@ export class YouTubeMusic {
     return readMoreSongs(await this.#browse({ continuation: next }), position);
   }
 
-  async album(id: string): Promise<Album> {
+  /** With the album's playlist known before, its recordings are asked for together with the page, not after it. */
+  async album(id: string, knownPlaylistId: string | null = null): Promise<Album> {
+    const early = knownPlaylistId === null ? null : this.#allSongs(knownPlaylistId);
+    // A page without videos needs no recordings, so nobody waits for an answer that fails.
+    early?.catch(() => {});
     const answer = await this.#browse({ browseId: id });
     const album = readAlbum(answer, id);
     if (!album.playlistId || !namesVideos(answer)) return album;
     try {
-      const { items, next } = readPlaylistSongs(await this.#browse({ browseId: `VL${album.playlistId}` }));
-      for (let token = next; token; ) {
-        const page = await this.moreSongs(token, items.length);
-        items.push(...page.items);
-        token = page.next;
-      }
-      return withRecordings(
-        album,
-        items.map(({ song }) => song),
-      );
+      const isAsked = early !== null && album.playlistId === knownPlaylistId;
+      return withRecordings(album, await (isAsked ? early : this.#allSongs(album.playlistId)));
     } catch (error) {
       // Without an answer the whole album is asked for again, since it is kept for good.
       if (!(error instanceof UnreadableAnswer)) throw error;
       console.error("Music ReFrame plays the videos of an album in place of its recordings:", error);
       return album;
     }
+  }
+
+  async #allSongs(playlistId: string): Promise<Song[]> {
+    const { items, next } = readPlaylistSongs(await this.#browse({ browseId: `VL${playlistId}` }));
+    for (let token = next; token; ) {
+      const page = await this.moreSongs(token, items.length);
+      items.push(...page.items);
+      token = page.next;
+    }
+    return items.map(({ song }) => song);
   }
 
   async artist(id: string): Promise<Artist> {

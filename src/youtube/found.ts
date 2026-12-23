@@ -1,4 +1,4 @@
-import { readYear } from "./album.ts";
+import { readAlbumPlaylist, readYear } from "./album.ts";
 import { list, need, part, picture, runsText, text, UnreadableAnswer } from "./answer.ts";
 import {
   PAGE_TYPE,
@@ -36,6 +36,8 @@ type Row = {
   /** All texts with their links, where the album of a song may stand. */
   columns: unknown[][];
   cover: string | null;
+  /** The picture's button that plays what the row names. */
+  playButton: unknown;
 };
 
 /** Null for kinds we have no place for: podcasts and the profiles of listeners. */
@@ -51,7 +53,7 @@ export function keepFound(rows: ReadRow[], what: string): Found[] {
 }
 
 /** `saysKind`: the line starts with the kind. */
-function readFound({ title, endpoint, line, columns, cover }: Row, saysKind: boolean): ReadRow {
+function readFound({ title, endpoint, line, columns, cover, playButton }: Row, saysKind: boolean): ReadRow {
   const parts = splitLine(line);
   const rest = saysKind ? parts.slice(1) : parts;
   const watch = part(endpoint, "watchEndpoint");
@@ -87,22 +89,28 @@ function readFound({ title, endpoint, line, columns, cover }: Row, saysKind: boo
     case "MUSIC_PAGE_TYPE_PLAYLIST":
       return listed("playlist", need(id, "the id of a found playlist").replace(/^VL/, ""));
     case "MUSIC_PAGE_TYPE_ALBUM":
-      return { kind: "album", album: readAlbumLine(need(id, "the id of a found album"), title, cover, parts) };
+      return {
+        kind: "album",
+        album: {
+          id: need(id, "the id of a found album"),
+          title,
+          cover,
+          ...readAlbumLine(parts),
+          playlistId: readAlbumPlaylist(playButton),
+        },
+      };
     default:
       return pageType ? null : "unreadable";
   }
 }
 
 /** The line of an album reads "Single • A & B • 2019"; an artist's own page leaves out the artist, and often the kind. */
-function readAlbumLine(id: string, title: string, cover: string | null, parts: unknown[][]): AlbumInfo {
+function readAlbumLine(parts: unknown[][]): Pick<AlbumInfo, "kind" | "artists" | "year"> {
   const texts = parts.map((runs) => lineText([runs]));
   const year = readYear(texts);
   const others = parts.filter((_, index) => texts[index] !== String(year));
   const isKind = others[0] !== undefined && !others[0].some(pageId);
   return {
-    id,
-    title,
-    cover,
     kind: isKind ? lineText(others.slice(0, 1)) : null,
     artists: readArtists(others[isKind ? 1 : 0] ?? []),
     year,
@@ -121,6 +129,7 @@ export function readFoundRow(item: unknown, saysKind: boolean): ReadRow {
       line: columns[1] ?? [],
       columns: columns.slice(1),
       cover: picture(part(row, "thumbnail")),
+      playButton: play,
     },
     saysKind,
   );
@@ -138,6 +147,7 @@ export function readFoundTile(item: unknown): ReadRow {
       line,
       columns: [line],
       cover: picture(part(tile, "thumbnailRenderer")),
+      playButton: part(tile, "thumbnailOverlay"),
     },
     false,
   );
@@ -154,6 +164,7 @@ export function readFoundCard(card: unknown): ReadRow {
       line,
       columns: [line],
       cover: picture(part(card, "thumbnail")),
+      playButton: part(card, "thumbnailOverlay"),
     },
     true,
   );

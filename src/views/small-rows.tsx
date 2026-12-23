@@ -104,6 +104,8 @@ type PlaceRowProps = {
   title: string;
   cover: string | null;
   facts: string;
+  /** The playlist of an album, where the row knows it; the album opens sooner with it. */
+  playlistId?: string | null;
   /** Stands before the cover, such as the button that unfolds a release. */
   before?: ComponentChildren;
   /** Stands at the end of the row, such as a date. */
@@ -111,10 +113,14 @@ type PlaceRowProps = {
 };
 
 /** An album, an artist or a playlist. A click opens it, a double click plays it. */
-export function PlaceRow({ place, title, cover, facts, before, after }: PlaceRowProps) {
-  const { openList, openDetail, playPlace } = useApp();
+export function PlaceRow({ place, title, cover, facts, playlistId = null, before, after }: PlaceRowProps) {
+  const { openList, openAlbum, openDetail, playPlace } = useApp();
   const { openPlaceMenu } = useMenus();
-  const open = () => (place.kind === "playlist" ? openList(place) : openDetail(place));
+  const open = () => {
+    if (place.kind === "playlist") openList(place);
+    else if (place.kind === "album") openAlbum({ id: place.id, playlistId });
+    else openDetail(place);
+  };
   return (
     <div
       class="small-row place-row"
@@ -142,9 +148,9 @@ export function PlaceRow({ place, title, cover, facts, before, after }: PlaceRow
 /** An album, an artist or a playlist as YouTube Music lists it. */
 export function FoundPlaceRow({ found }: { found: FoundPlace }) {
   if (found.kind === "album") {
-    const { id, title, cover, kind, artists, year } = found.album;
+    const { id, title, cover, kind, artists, year, playlistId } = found.album;
     const facts = [kind ?? texts.kinds.album, namesOf(artists), year].filter(Boolean).join(" · ");
-    return <PlaceRow place={{ kind: "album", id }} title={title} cover={cover} facts={facts} />;
+    return <PlaceRow place={{ kind: "album", id }} title={title} cover={cover} facts={facts} playlistId={playlistId} />;
   }
   const { id, name, cover, facts } = found.item;
   return <PlaceRow place={{ kind: found.kind, id }} title={name} cover={cover} facts={facts} />;

@@ -6,7 +6,7 @@ import type { BrowserHistory } from "../../src/state/open-lists.ts";
 import { openSettings } from "../../src/state/settings.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
-import { channelOf } from "../pretend/answers.ts";
+import { ALL_SONGS, channelOf } from "../pretend/answers.ts";
 import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 const SITE = "https://music.youtube.com";
@@ -44,6 +44,24 @@ test("playing an artist with many songs asks once for each part and queues them 
   assert.deepEqual(asked, [...new Set(asked)]);
   const playable = youtube.music.songs.filter(({ isAvailable }) => isAvailable);
   assert.equal(app.player.queue.value?.songs.length, playable.length);
+});
+
+test("a found album asks for its page and its recordings together", async () => {
+  const { youtube, start } = await setUp();
+  const [made] = youtube.music.albums;
+  assert.ok(made, "there is an album");
+  const app = await start();
+  await app.artists.open(made.artist.id);
+  const release = app.artists.artist(made.artist.id).value.artist?.releases.find(({ id }) => id === made.id);
+  assert.ok(release, "the artist has the album");
+  await youtube.settled();
+  const { pages, answer } = youtube.holdAnswers();
+  app.openFound({ kind: "album", album: release });
+  await new Promise(setImmediate);
+  assert.deepEqual(app.right.current.value?.detail, { kind: "album", id: made.id });
+  assert.deepEqual(pages.toSorted(), [made.id, `VL${ALL_SONGS}${made.id}`].toSorted());
+  answer();
+  await youtube.settled();
 });
 
 test("an artist's public address opens all songs of the artist in the middle", async () => {

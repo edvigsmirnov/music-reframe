@@ -74,6 +74,19 @@
                  }
                 }
                }
+              },
+              "thumbnailOverlay": {
+               "musicItemThumbnailOverlayRenderer": {
+                "content": {
+                 "musicPlayButtonRenderer": {
+                  "playNavigationEndpoint": {
+                   "watchPlaylistEndpoint": {
+                    "playlistId": "OLAK5uy_id4"
+                   }
+                  }
+                 }
+                }
+               }
               }
              }
             },

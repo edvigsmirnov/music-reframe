@@ -132,7 +132,7 @@ function Releases({ artist, open }: { artist: Artist; open: OpenDetail }) {
 
 function Release({ release, open }: { release: AlbumInfo; open: OpenDetail }) {
   const { settings, albums, presence } = useApp();
-  const { id, title, cover, year } = release;
+  const { id, title, cover, year, playlistId } = release;
   // Only an album whose songs were read already can be compared with the open playlist.
   const songs = albums.album(id).value.album?.songs ?? [];
   const here = songs.filter((song) => presence.value(song) !== null).length;
@@ -143,6 +143,7 @@ function Release({ release, open }: { release: AlbumInfo; open: OpenDetail }) {
         place={{ kind: "album", id }}
         title={title}
         cover={cover}
+        playlistId={playlistId}
         facts={[year, kindOf(release), here > 0 && texts.songsHere(here, songs.length)].filter(Boolean).join(" · ")}
         before={
           <IconButton

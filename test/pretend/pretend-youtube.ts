@@ -100,6 +100,19 @@ export class PretendYouTube implements PageLink {
     this.#faults.push({ path, fault });
   }
 
+  /** Keeps every answer back until `answer` is called; `pages` names the pages asked for meanwhile. */
+  holdAnswers(): { pages: unknown[]; answer: () => void } {
+    const pages: unknown[] = [];
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const { call } = this;
+    this.call = async (name, send) => {
+      if (name === "request") pages.push((send as Calls["request"]["send"]).body.browseId);
+      await promise;
+      return call(name, send);
+    };
+    return { pages, answer: resolve };
+  }
+
   /** Resolves when no request is under way and none follows. Only without a delay. */
   async settled(): Promise<void> {
     let count = -1;
