@@ -6,6 +6,18 @@ the music, with its video and its ads.
 
 It is not made by YouTube or Google.
 
+![The playlists on the left, an open playlist in the middle, the queue on the right and the player controls below](screenshots/playlist.png)
+
+An artist beside the open playlist, with the songs the playlist has and misses:
+
+![An artist's top songs and releases in the column beside the open playlist](screenshots/artist.png)
+
+The songs a playlist has more than once:
+
+![Groups of copies of the same song, with the copies to remove ticked](screenshots/duplicates.png)
+
+The music in the pictures is made up.
+
 ## What it does
 
 - Playlists, the open list, the queue and the player controls are on screen together.
@@ -28,6 +40,7 @@ It is not made by YouTube or Google.
   closed tab, waits there to be finished or undone. One that YouTube Music refuses can be dismissed.
 - One playlist or all of them can be saved to a file for spreadsheets (CSV).
 - Playlists can be filtered, ordered and pinned to the top.
+- A playlist shared with other people shows who shares it.
 - The borders between the columns can be dragged, and the text size can be changed.
 - The library lists its songs, albums and artists, the artists you follow and the history.
 - Songs can be dragged into the queue and within it, and "Play next" puts one after the playing song. Shuffle keeps songs
