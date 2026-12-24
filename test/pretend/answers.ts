@@ -11,7 +11,7 @@ export const runs = (...parts: object[]) => ({ runs: parts });
 export const plain = (text: string) => runs({ text });
 export const DOT = { text: " • " };
 
-function pageRun(text: string, browseId: string) {
+export function pageRun(text: string, browseId: string) {
   return { text, navigationEndpoint: { browseEndpoint: { browseId } } };
 }
 
@@ -56,8 +56,31 @@ export function songRow({ id, song }: { id: string; song: DemoSong }) {
   };
 }
 
+/** In a shared playlist the length stands between the artists and the album. */
+function sharedSongRow(entry: { id: string; song: DemoSong }) {
+  const { fixedColumns: _, flexColumns, ...row } = songRow(entry).musicResponsiveListItemRenderer;
+  const length = column(runs({ text: clock(entry.song.seconds) }));
+  return {
+    musicResponsiveListItemRenderer: {
+      ...row,
+      flexColumns: [...flexColumns.slice(0, 2), length, ...flexColumns.slice(2)],
+    },
+  };
+}
+
+/** The people named in the head of a shared playlist, with the way to the list of them. */
+export const peoplePart = (label: string, tag: string) => ({
+  avatarStackViewModel: {
+    rendererContext: {
+      accessibilityContext: { label },
+      commandContext: { onTap: { innertubeCommand: { showEngagementPanelEndpoint: { identifier: { tag } } } } },
+    },
+  },
+});
+
 function songRows(playlist: DemoPlaylist, from: number, count: number, next: string | null) {
-  const rows: object[] = playlist.entries.slice(from, from + count).map(songRow);
+  const toRow = playlist.collaborators ? sharedSongRow : songRow;
+  const rows: object[] = playlist.entries.slice(from, from + count).map(toRow);
   if (next) rows.push({ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: next } } } });
   return rows;
 }
@@ -69,6 +92,7 @@ export function playlistAnswer(playlist: DemoPlaylist, count: number, next: stri
       title: plain(playlist.title),
       subtitle: runs({ text: "Playlist" }, DOT, { text: "2026" }),
       secondSubtitle: runs({ text: songCount(playlist.entries.length) }, DOT, { text: "some hours" }),
+      ...(playlist.collaborators && { facepile: peoplePart(playlist.collaborators, "PAplaylist_collaborate") }),
     },
   };
   const { privacy, id: playlistId } = playlist;

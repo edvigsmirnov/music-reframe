@@ -23,6 +23,8 @@ export type PlaylistStart = {
   isOwn: boolean;
   privacy: Privacy | null;
   description: string;
+  /** YouTube's own words for the people who share it, such as "by Anna and 1 other"; null when it is not shared. */
+  collaborators: string | null;
   /** Null when YouTube Music does not say it. */
   songCount: number | null;
   songs: Page<Entry>;
@@ -47,9 +49,18 @@ export function readPlaylist(answer: unknown): PlaylistStart {
     isOwn: editable !== undefined,
     privacy: privacy && PRIVACIES.includes(privacy) ? (privacy as Privacy) : null,
     description: runsText(about) ?? "",
+    collaborators: readCollaborators(head),
     songCount: readSongCount(head),
     songs: readPlaylistSongs(answer),
   };
+}
+
+/** Every head names people; those of a shared playlist lead to the list of its collaborators, others to one profile. */
+function readCollaborators(head: unknown): string | null {
+  const people = part(head, "facepile", "avatarStackViewModel", "rendererContext");
+  const click = part(people, "commandContext", "onTap", "innertubeCommand");
+  const panel = text(click, "showEngagementPanelEndpoint", "identifier", "tag");
+  return panel === "PAplaylist_collaborate" ? text(people, "accessibilityContext", "label") : null;
 }
 
 /** The line reads "240 songs • 14 hours"; the views stand before that in public playlists, the length can be missing. */
@@ -96,6 +107,7 @@ export function readLibrarySongs(answer: unknown): PlaylistStart {
     isOwn: false,
     privacy: null,
     description: "",
+    collaborators: null,
     songCount: null,
     songs: readSongs(items, nextToken(shelves.at(-1), items), 0),
   };

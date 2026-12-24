@@ -19,6 +19,7 @@ function open(ids: string[], facts: Partial<Song> = {}) {
       isOwn: true,
       privacy: null,
       description: "",
+      collaborators: null,
       songCount: null,
       entries,
     },

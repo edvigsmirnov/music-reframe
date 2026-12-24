@@ -28,6 +28,8 @@ export type DemoPlaylist = {
   /** Null for the playlists of the account itself. */
   owner: string | null;
   privacy: "PRIVATE" | "UNLISTED" | "PUBLIC";
+  /** The people of a shared playlist, in the words of YouTube Music. */
+  collaborators?: string;
   entries: DemoEntry[];
 };
 export type DemoMusic = {
@@ -76,6 +78,8 @@ const LONG_TITLES = [
 ];
 const TITLE_ENDINGS = [" (Live)", " (Acoustic)", " - Remastered 2011"];
 
+/** The place of "Morning" among the own playlists; a private playlist cannot be shared, and this one is public. */
+const SHARED_PLAYLIST = 4;
 const OWN_PLAYLISTS: [title: string, songCount: number][] = [
   ["Night drive", 240],
   ["Paper Lanterns", 64],
@@ -186,7 +190,14 @@ export function makeMusic(seed = 7): DemoMusic {
 
   const own = OWN_PLAYLISTS.map(([title, count], index): DemoPlaylist => {
     const privacy = index % 9 === 4 ? "PUBLIC" : "PRIVATE";
-    return { id: `PLdemo${index}`, title, owner: null, privacy, entries: toEntries(drawSongs(count)) };
+    const playlist = {
+      id: `PLdemo${index}`,
+      title,
+      owner: null,
+      privacy,
+      entries: toEntries(drawSongs(count)),
+    } as const;
+    return index === SHARED_PLAYLIST ? { ...playlist, collaborators: "by You and 1 other" } : playlist;
   });
   const liked = songs.filter(({ like }) => like === "LIKE");
   const playlists: DemoPlaylist[] = [

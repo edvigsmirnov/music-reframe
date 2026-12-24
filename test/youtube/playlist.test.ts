@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { UnreadableAnswer } from "../../src/youtube/answer.ts";
+import { findPart, UnreadableAnswer } from "../../src/youtube/answer.ts";
 import { readMoreSongs, readPlaylist } from "../../src/youtube/playlist.ts";
 import { readArtists, readEntry, readSeconds } from "../../src/youtube/song.ts";
 import { recordedAnswer, without } from "../answers.ts";
+import { column, pageRun, peoplePart, runs } from "../pretend/answers.ts";
 
 const publicPlaylist = recordedAnswer("signed-out-playlist");
 
@@ -57,6 +58,49 @@ test("Liked Music is read like a playlist but cannot be edited, and its songs ar
     ["like", "like", "like", "like", "like", "like"],
   );
 });
+
+test("a playlist shared with other people names them", () => {
+  assert.equal(readPlaylist(playlistHeadedBy("PAplaylist_collaborate")).collaborators, "by Anna and 1 other");
+});
+
+test("people who lead to another panel than the collaborators do not make a playlist shared", () => {
+  assert.equal(readPlaylist(playlistHeadedBy("PAsomething_else")).collaborators, null);
+});
+
+for (const name of ["signed-out-playlist", "signed-in-ownPlaylist", "signed-in-likedMusic"]) {
+  test(`the one profile in the head of ${name} does not make it shared`, () => {
+    assert.equal(readPlaylist(recordedAnswer(name)).collaborators, null);
+  });
+}
+
+/** The recorded own playlist with other people in its head. */
+function playlistHeadedBy(panel: string) {
+  const answer = recordedAnswer("signed-in-ownPlaylist");
+  const head = findPart(answer, "musicResponsiveHeaderRenderer") as Record<string, unknown> | undefined;
+  assert.ok(head?.facepile, "the recorded playlist names the people in its head");
+  head.facepile = peoplePart("by Anna and 1 other", panel);
+  return answer;
+}
+
+for (const { album, length, seconds } of [
+  { album: "Pablo Honey", length: "3:34", seconds: 214 },
+  { album: "4:44", length: "3:34", seconds: 214 },
+  { album: "4:44", length: "", seconds: null },
+]) {
+  test(`a row of a shared playlist with the length "${length}" beside the album "${album}" takes ${seconds} seconds`, () => {
+    const row = {
+      flexColumns: [
+        column(runs({ text: "Creep" })),
+        column(runs(pageRun("Radiohead", "UCone"))),
+        column(runs({ text: length })),
+        column(runs(pageRun(album, "MPREb_one"))),
+      ],
+      playlistItemData: { playlistSetVideoId: "entry1", videoId: "creep" },
+    };
+    const { song } = readEntry({ musicResponsiveListItemRenderer: row }, 0);
+    assert.deepEqual([song.seconds, song.album?.name], [seconds, album]);
+  });
+}
 
 test("a row of a deleted video keeps its entry id and counts as not available", () => {
   const row = {

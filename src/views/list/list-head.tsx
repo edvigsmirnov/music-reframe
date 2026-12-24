@@ -171,13 +171,15 @@ function Facts({ view }: { view: ListView }) {
     isComplete && texts.duration(view.totalSeconds.value),
     view.place.kind === "playlist" &&
       (playlist.id === LIKED_MUSIC ? texts.likedNote : !playlist.isOwn && texts.readOnly),
+    playlist.collaborators && texts.sharedPlaylist(playlist.collaborators),
     view.place.kind === "library" && view.place.id === "history" && texts.historyOrder,
     years && texts.yearProgress(years.known, years.total),
   ];
+  const line = facts.filter(Boolean).join(" · ");
   return (
-    <div class="meta cut">
+    <div class="meta cut" title={line}>
       <PlaceFacts view={view} />
-      {facts.filter(Boolean).join(" · ")}
+      {line}
     </div>
   );
 }

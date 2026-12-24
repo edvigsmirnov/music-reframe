@@ -36,6 +36,19 @@ export function readAlbumName(columns: unknown[][]): Named | null {
 export const readColumns = (row: unknown) =>
   list(row, "flexColumns").map((column) => list(column, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"));
 
+/** The length has a column of its own; in a playlist shared with other people it stands among the columns of the facts. */
+function readLength(row: unknown, columns: unknown[][]): number | null {
+  const clock = runsText(part(row, "fixedColumns", 0, "musicResponsiveListItemFixedColumnRenderer", "text"));
+  if (clock !== null) return readSeconds(clock);
+  const lengths = columns
+    .slice(2)
+    .flat()
+    // An album can be named like a length, but its name is a link.
+    .filter((run) => !pageId(run))
+    .map((run) => readSeconds(text(run, "text")));
+  return lengths.find((seconds) => seconds !== null) ?? null;
+}
+
 /** A row of a playlist. `position` names rows for which YouTube gives no id of their own. */
 export function readEntry(item: unknown, position: number): Entry {
   const row = need(part(item, "musicResponsiveListItemRenderer"), "a song row");
@@ -48,14 +61,13 @@ export function readEntry(item: unknown, position: number): Entry {
     text(findPart(part(row, "overlay"), "watchEndpoint"), "videoId");
   const entryId = givenEntryId ?? `${givenVideoId}#${position}`;
   const isGreyedOut = text(row, "musicItemRendererDisplayPolicy") === "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT";
-  const clock = runsText(part(row, "fixedColumns", 0, "musicResponsiveListItemFixedColumnRenderer", "text"));
   const song: Song = {
     // A deleted video leaves a row without a video id; it stays visible and can be removed.
     videoId: givenVideoId ?? `missing-${entryId}`,
     title,
     artists: readArtists(columns[1] ?? []),
     album: readAlbumName(columns),
-    seconds: readSeconds(clock),
+    seconds: readLength(row, columns),
     cover: picture(part(row, "thumbnail")),
     like: LIKES[text(findPart(part(row, "menu"), "likeButtonRenderer"), "likeStatus") ?? ""] ?? "none",
     isAvailable: givenVideoId !== null && !isGreyedOut,

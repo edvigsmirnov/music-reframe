@@ -73,7 +73,7 @@ export class Playlists {
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
     this.#lists = new RecordShelf(store, `${accountKey}/`, 1);
-    this.#songs = new RecordShelf(store, `${accountKey}/playlist/`, 2);
+    this.#songs = new RecordShelf(store, `${accountKey}/playlist/`, 3);
     this.#now = now;
     this.list = computed(() => this.#list.value && this.#showEdits.value.list(this.#list.value));
     this.listProblem = this.#listProblem;

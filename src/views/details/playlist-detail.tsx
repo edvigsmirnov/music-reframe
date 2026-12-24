@@ -17,13 +17,16 @@ export function PlaylistDetail({ open }: { open: OpenDetail }) {
   const { playlist, isComplete, problem } = playlists.playlist(id).value;
   const songDrop = useSongDrop("right", id, playlist?.isOwn ?? false);
   if (!playlist) return <Waiting problem={problem} retry={() => playlists.read(id)} />;
-  const { title, entries, cover } = playlist;
+  const { title, entries, cover, collaborators } = playlist;
   const seconds = entries.reduce((sum, { song }) => sum + (song.seconds ?? 0), 0);
   const count = texts.songs(entries.length);
-  const facts = isComplete ? [count, texts.duration(seconds)].join(" · ") : texts.readSoFar(count);
+  const facts = [
+    ...(isComplete ? [count, texts.duration(seconds)] : [texts.readSoFar(count)]),
+    collaborators && texts.sharedPlaylist(collaborators),
+  ];
   return (
     <div class="drop-room" {...songDrop}>
-      <Card title={title} cover={cover} facts={facts} />
+      <Card title={title} cover={cover} facts={facts.filter(Boolean).join(" · ")} />
       <PlaceActions place={{ kind: "playlist", id }} title={title} isEmpty={!entries.length}>
         {isComplete && <DuplicatesButton playlist={playlist} />}
       </PlaceActions>

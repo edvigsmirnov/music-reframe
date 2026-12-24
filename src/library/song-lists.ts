@@ -24,7 +24,17 @@ type Head = Pick<Playlist, "id" | "title" | "cover">;
 /** A list that is no playlist: nobody edits it, and its rows are named by song and position. */
 function asPlaylist({ id, title, cover }: Head, songs: Song[]): Playlist {
   const entries = songs.map((song, index) => ({ entryId: `${song.videoId}#${index}`, song }));
-  return { id, title, cover, isOwn: false, privacy: null, description: "", songCount: songs.length, entries };
+  return {
+    id,
+    title,
+    cover,
+    isOwn: false,
+    privacy: null,
+    description: "",
+    collaborators: null,
+    songCount: songs.length,
+    entries,
+  };
 }
 
 export class SongLists {

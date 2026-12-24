@@ -433,6 +433,8 @@ export const texts = {
   releasesSignedOut: "Sign in to see what the artists you follow release.",
   likedNote: "Songs enter and leave through likes",
   readOnly: "Read-only",
+  /** `people` are the words of YouTube Music, such as "by Anna and 1 other". */
+  sharedPlaylist: (people: string) => `Shared · ${people}`,
   yearProgress: (known: number, total: number) => `Reading years: ${known} of ${total} albums`,
   denseRows: "Dense rows: switch to large rows",
   largeRows: "Large rows: switch to dense rows",
