@@ -1,9 +1,12 @@
+import { useComputed, useSignalEffect } from "@preact/signals";
 import { useRef } from "preact/hooks";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
 import { texts } from "../../texts/en.ts";
+import { DuplicatesButton } from "../duplicates-button.tsx";
 import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, SongRow } from "../small-rows.tsx";
+import { dropMark, useSongDrop } from "../song-drop.ts";
 import { readRange, useVisibleRows } from "../visible-rows.ts";
 import { useScrollBox, Waiting } from "./details-pane.tsx";
 
@@ -12,28 +15,48 @@ export function PlaylistDetail({ open }: { open: OpenDetail }) {
   const { playlists } = useApp();
   const { id } = open.detail;
   const { playlist, isComplete, problem } = playlists.playlist(id).value;
+  const songDrop = useSongDrop("right", id, playlist?.isOwn ?? false);
   if (!playlist) return <Waiting problem={problem} retry={() => playlists.read(id)} />;
   const { title, entries, cover } = playlist;
   const seconds = entries.reduce((sum, { song }) => sum + (song.seconds ?? 0), 0);
   const count = texts.songs(entries.length);
   const facts = isComplete ? [count, texts.duration(seconds)].join(" · ") : texts.readSoFar(count);
   return (
-    <>
+    <div class="drop-room" {...songDrop}>
       <Card title={title} cover={cover} facts={facts} />
-      <PlaceActions place={{ kind: "playlist", id }} title={title} isEmpty={!entries.length} />
+      <PlaceActions place={{ kind: "playlist", id }} title={title} isEmpty={!entries.length}>
+        {isComplete && <DuplicatesButton playlist={playlist} />}
+      </PlaceActions>
       <Notice problem={problem} isComplete={isComplete} retry={() => playlists.read(id)} />
-      {entries.length ? <PlaylistRows id={id} /> : <p class="empty">{texts.emptyPlaylist}</p>}
-    </>
+      {entries.length > 0 && <PlaylistRows id={id} />}
+      {!entries.length && <p class="empty">{playlist.isOwn ? texts.emptyOwnPlaylist : texts.emptyPlaylist}</p>}
+    </div>
   );
 }
 
 function PlaylistRows({ id }: { id: string }) {
-  const { playlists, lists, playPlace } = useApp();
-  const entries = playlists.playlist(id).value.playlist?.entries ?? [];
+  const { playlists, lists, playPlace, edits, editing, dragging } = useApp();
+  const { entries = [], isOwn = false } = playlists.playlist(id).value.playlist ?? {};
   const space = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
-  const { rowHeight, range } = useVisibleRows({ box: useScrollBox(), space, sizer, count: () => entries.length });
+  const box = useScrollBox();
+  const { rowHeight, range, scrollToRow } = useVisibleRows({ box, space, sizer, count: () => entries.length });
   const [begin, end] = readRange(range.value);
+  const saving = useComputed(() => edits.savingRows(id)).value;
+  const placed = editing.placed.value?.playlistId === id ? editing.placed.value.videoIds : null;
+
+  useSignalEffect(() => {
+    if (editing.scrollsToPlaced.value !== id || !rowHeight.value) return;
+    const videoIds = editing.placed.peek()?.videoIds;
+    const rows = playlists.playlist(id).peek().playlist?.entries ?? [];
+    const index = rows.findIndex(({ song }) => videoIds?.has(song.videoId));
+    if (index >= 0) scrollToRow(index);
+    editing.scrollsToPlaced.value = null;
+  });
+  const dropPlace = useComputed(() => {
+    const target = dragging.playlistTarget.value;
+    return target?.side === "right" ? target.place : null;
+  }).value;
   const isOpenList = lists.isOpen({ kind: "playlist", id });
   return (
     <div class="rows-space" ref={space} style={{ height: `${entries.length * rowHeight.value}px` }}>
@@ -42,9 +65,14 @@ function PlaylistRows({ id }: { id: string }) {
         <SongRow
           key={entryId}
           song={song}
+          own={isOwn ? { playlistId: id, entries: [{ entryId, song }] } : null}
+          index={begin + offset}
+          mark={dropMark(dropPlace, begin + offset)}
           track={begin + offset + 1}
           hasArtists
           isCompared={!isOpenList}
+          isSaving={saving.has(entryId)}
+          isPlaced={placed?.has(song.videoId)}
           top={(begin + offset) * rowHeight.value}
           play={() => playPlace({ kind: "playlist", id }, begin + offset)}
         />

@@ -1,5 +1,6 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import { addressOf, isSamePlace, type Place, placeOf } from "../rules/places.ts";
+import type { DuplicatesView } from "./duplicates-view.ts";
 import type { LibraryView } from "./library-view.ts";
 import { ListView } from "./list-view.ts";
 import type { RecommendedView } from "./recommended-view.ts";
@@ -19,8 +20,8 @@ type OurState = { musicReframe: number };
 
 const positionIn = (state: unknown) => (state as Partial<OurState> | null)?.musicReframe;
 
-/** What the middle shows: a list of songs, the albums or artists of the library, or a page. */
-export type OpenView = ListView | LibraryView | RecommendedView | ReleasesView;
+/** What the middle shows: a list of songs, the albums or artists of the library, a page, or duplicates. */
+export type OpenView = ListView | LibraryView | RecommendedView | ReleasesView | DuplicatesView;
 
 /** The open list and the lists before and after it. The browser's back button moves along the same way. */
 export class OpenLists {
@@ -79,6 +80,20 @@ export class OpenLists {
       this.#goTo(position, place);
     });
     this.#history.push({ musicReframe: position } satisfies OurState, addressOf(place));
+  }
+
+  /** Shows another place instead of the open one, so the way back leads past both. */
+  replace(place: Place) {
+    const position = this.#position.value;
+    this.#goTo(position, place);
+    this.#history.replace({ musicReframe: position } satisfies OurState, addressOf(place));
+  }
+
+  /** Goes back when the place is the one before the open one, where it is as it was left; else opens it. */
+  returnTo(place: Place) {
+    const before = this.#views.get(this.#position.value - 1);
+    if (before && isSamePlace(before.place, place)) this.back();
+    else this.open(place);
   }
 
   back() {

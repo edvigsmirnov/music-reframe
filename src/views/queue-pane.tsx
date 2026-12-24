@@ -7,6 +7,7 @@ import { Icon } from "./icon.tsx";
 import { ArtistLinks, isOnControl, namesOf } from "./links.tsx";
 import { useMenus } from "./menus.ts";
 import { focusRow } from "./small-rows.tsx";
+import { dropMark, placeBetweenRows } from "./song-drop.ts";
 
 const SONGS_BEFORE = 1;
 const SONGS_AFTER = 100;
@@ -19,7 +20,7 @@ type QueuePaneProps = {
 
 /** What plays and what comes next. A double click plays a song of it. */
 export function QueuePane({ isFolded, canFold }: QueuePaneProps) {
-  const { player, settings, queueActions, dragging } = useApp();
+  const { player, settings, queueActions, dragging, editing, isSignedIn } = useApp();
   const queue = player.queue.value;
   const setUnfolded = (isUnfolded: boolean) => {
     settings.isQueueUnfolded.value = isUnfolded;
@@ -38,10 +39,20 @@ export function QueuePane({ isFolded, canFold }: QueuePaneProps) {
       ) : (
         (queue || canFold) && (
           <div class="section-head">
-            <span class="trail cut">
+            <span class="trail cut" title={source ? texts.queueFrom(source.title) : undefined}>
               <b>{texts.queue}</b>
               {queue && texts.queueFacts(upcoming.length, seconds, source?.title ?? null)}
             </span>
+            {upcoming.length > 0 && isSignedIn && (
+              <button
+                type="button"
+                class="text-button"
+                title={texts.saveQueueHint}
+                onClick={() => editing.create(texts.savedQueue(source?.title ?? null), songs)}
+              >
+                {texts.saveQueue}
+              </button>
+            )}
             {upcoming.length > 0 && (
               <button
                 type="button"
@@ -75,15 +86,11 @@ export function QueuePane({ isFolded, canFold }: QueuePaneProps) {
 
 /** Takes dragged songs in at the place under the pointer. */
 function useQueueDrop() {
-  const { player, dragging } = useApp();
+  const { player, dragging, songsOf, messages } = useApp();
   const placeUnder = (event: DragEvent) => {
     const { index, songs } = player.queue.value ?? { index: -1, songs: [] };
-    const row = (event.target as Element).closest<HTMLElement>("[data-place]");
     // Next to the rows a song goes behind the last one.
-    if (!row) return songs.length;
-    const { top, height } = row.getBoundingClientRect();
-    const isBelowMiddle = event.clientY > top + height / 2;
-    return Math.max(index + 1, Number(row.dataset.place) + (isBelowMiddle ? 1 : 0));
+    return Math.max(index + 1, placeBetweenRows(event, "place") ?? songs.length);
   };
   const accept = (event: DragEvent) => {
     if (!dragging.songs.value) return;
@@ -98,14 +105,16 @@ function useQueueDrop() {
       if (!(event.currentTarget as Element).contains(event.relatedTarget as Node | null))
         dragging.queueTarget.value = null;
     },
-    onDrop: (event: DragEvent) => {
+    onDrop: async (event: DragEvent) => {
       const dragged = dragging.songs.value;
       if (!dragged) return;
       event.preventDefault();
       const place = placeUnder(event);
-      if (dragged.queuePlace === null) player.insert(dragged.songs, place);
-      else player.move(dragged.queuePlace, place);
       dragging.end();
+      if (dragged.queuePlace !== null) return player.move(dragged.queuePlace, place);
+      const songs = dragged.place ? await songsOf(dragged.place) : dragged.songs;
+      if (songs.length) player.insert(songs, place);
+      else messages.say(texts.noSongsToAdd);
     },
   };
 }
@@ -144,7 +153,7 @@ function QueueRows({ songs, index }: { songs: Song[]; index: number }) {
         const remove = () => player.remove(place);
         const canRemove = place !== index;
         const state = place === index ? "current" : place < index ? "past" : "";
-        const mark = target === place ? "drop-before" : target === place + 1 ? "drop-after" : "";
+        const mark = dropMark(target, place);
         return (
           <div
             key={place}
@@ -157,7 +166,9 @@ function QueueRows({ songs, index }: { songs: Song[]; index: number }) {
             onMouseDown={focusRow}
             onDblClick={(event) => !isOnControl(event) && play()}
             onContextMenu={(event) =>
-              openSongMenu(event, song, play, canRemove ? [{ label: texts.removeFromQueue, run: remove }] : [])
+              openSongMenu(event, song, play, {
+                more: canRemove ? [{ label: texts.removeFromQueue, run: remove }] : [],
+              })
             }
           >
             <Cover address={song.cover} />

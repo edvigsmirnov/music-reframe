@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { clock } from "../rules/clock.ts";
 import type { MusicPlace } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
+import type { OwnRows } from "../state/edit-actions.ts";
 import { texts } from "../texts/en.ts";
 import type { Found, FoundPlace, Song } from "../youtube/types.ts";
 import { Cover, Cut, IconButton } from "./common.tsx";
@@ -27,27 +28,46 @@ type SongRowProps = {
   note?: ComponentChildren;
   /** Marks a song the open playlist has; left out where every song is one of it. */
   isCompared?: boolean;
+  /** Whether a change of this row still waits for YouTube Music. */
+  isSaving?: boolean;
+  /** Marks a song that was put here last. */
+  isPlaced?: boolean;
+  /** The row in a playlist the user can change, for moving and removing it. */
+  own?: OwnRows | null;
+  /** The place among the rows, for drops between them. */
+  index?: number;
+  /** The class that draws the line where a drop goes. */
+  mark?: string;
   top?: number;
 };
 
 /** A song in the right column. A double click plays it. */
-export function SongRow({ song, play, track, hasCover, hasArtists, note, isCompared = true, top }: SongRowProps) {
+export function SongRow({ song, play, isCompared = true, isSaving, isPlaced, top, ...shown }: SongRowProps) {
+  const { track, hasCover, hasArtists, note, own = null, index, mark } = shown;
   const { player, presence, queueActions, dragging } = useApp();
   const { openSongMenu } = useMenus();
   const isPlaying = useComputed(() => player.song.value?.videoId === song.videoId).value;
   const songPresence = isCompared ? presence.value(song) : null;
   const title = hasArtists ? `${song.title} · ${namesOf(song.artists)}` : song.title;
+  const state = [
+    isPlaying && "current",
+    !song.isAvailable && "not-available",
+    isSaving && "saving",
+    isPlaced && "placed",
+    mark,
+  ];
   return (
     <div
-      class={`small-row ${isPlaying ? "current" : ""} ${song.isAvailable ? "" : "not-available"}`}
+      class={`small-row ${state.filter(Boolean).join(" ")}`}
       tabIndex={-1}
       data-row="song"
       style={top === undefined ? undefined : { top: `${top}px` }}
-      draggable={song.isAvailable}
-      onDragStart={(event) => dragging.start(event, { songs: [song], queuePlace: null })}
+      data-index={index}
+      draggable={song.isAvailable || own !== null}
+      onDragStart={(event) => dragging.start(event, { songs: [song], queuePlace: null, from: own })}
       onMouseDown={focusRow}
       onDblClick={(event) => !isOnControl(event) && play()}
-      onContextMenu={(event) => openSongMenu(event, song, play)}
+      onContextMenu={(event) => openSongMenu(event, song, play, { own })}
     >
       {track !== undefined && <span class="track">{track}</span>}
       {hasCover && <Cover address={song.cover} />}
@@ -70,6 +90,7 @@ export function SongRow({ song, play, track, hasCover, hasArtists, note, isCompa
           {texts.otherVersion}
         </span>
       )}
+      {isCompared && songPresence !== "here" && song.isAvailable && <AddButton song={song} />}
       <button
         type="button"
         class="hover-action"
@@ -86,7 +107,27 @@ export function SongRow({ song, play, track, hasCover, hasArtists, note, isCompa
   );
 }
 
-const PlayButton = ({ title, play }: { title: string; play: () => void }) => (
+/** Adds a song to the end of the open playlist; there is none for a list the user cannot change. */
+function AddButton({ song }: { song: Song }) {
+  const { editableView, editing } = useApp();
+  const view = editableView.value;
+  const title = view?.content.value.playlist?.title;
+  if (!view || title === undefined) return null;
+  return (
+    <button
+      type="button"
+      class="hover-action"
+      tabIndex={-1}
+      title={texts.addToNamed(title)}
+      aria-label={texts.addNamedTo(song.title, title)}
+      onClick={() => editing.add([song], view.place.id)}
+    >
+      <Icon name="plus" />
+    </button>
+  );
+}
+
+export const PlayButton = ({ title, play }: { title: string; play: () => void }) => (
   <button
     type="button"
     class="hover-action"
@@ -114,7 +155,7 @@ type PlaceRowProps = {
 
 /** An album, an artist or a playlist. A click opens it, a double click plays it. */
 export function PlaceRow({ place, title, cover, facts, playlistId = null, before, after }: PlaceRowProps) {
-  const { openList, openAlbum, openDetail, playPlace } = useApp();
+  const { openList, openAlbum, openDetail, playPlace, dragging } = useApp();
   const { openPlaceMenu } = useMenus();
   const open = () => {
     if (place.kind === "playlist") openList(place);
@@ -127,6 +168,8 @@ export function PlaceRow({ place, title, cover, facts, playlistId = null, before
       tabIndex={-1}
       data-row="place"
       role="link"
+      draggable
+      onDragStart={(event) => dragging.start(event, { songs: [], place, queuePlace: null }, title)}
       onMouseDown={focusRow}
       onClick={(event) => !isOnControl(event) && open()}
       onDblClick={(event) => !isOnControl(event) && playPlace(place)}
@@ -200,8 +243,16 @@ export const Card = ({ title, cover, facts, isRound }: CardProps) => (
   </div>
 );
 
+type PlaceActionsProps = {
+  place: MusicPlace;
+  title: string;
+  isEmpty?: boolean;
+  /** Stands before the menu. */
+  children?: ComponentChildren;
+};
+
 /** Play, shuffle and the menu, below the head of an opened album, artist or playlist. */
-export function PlaceActions({ place, title, isEmpty }: { place: MusicPlace; title: string; isEmpty?: boolean }) {
+export function PlaceActions({ place, title, isEmpty, children }: PlaceActionsProps) {
   const { playPlace, shufflePlace, queueActions } = useApp();
   const { openPlaceMenu } = useMenus();
   return (
@@ -219,6 +270,7 @@ export function PlaceActions({ place, title, isEmpty }: { place: MusicPlace; tit
         </button>
       )}
       {place.kind === "artist" && <FollowButton key={place.id} id={place.id} name={title} />}
+      {children}
       <IconButton
         icon="more"
         label={texts.menuOf(place.kind)}

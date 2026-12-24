@@ -12,4 +12,8 @@ export class MemoryStore implements RecordStore {
   async set(records: Record<string, unknown>): Promise<void> {
     for (const [key, record] of Object.entries(records)) this.#records.set(key, JSON.stringify(record));
   }
+
+  async remove(keys: string[]): Promise<void> {
+    for (const key of keys) this.#records.delete(key);
+  }
 }

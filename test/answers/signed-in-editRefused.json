@@ -1,0 +1,14 @@
+{
+ "error": {
+  "code": 400,
+  "message": "text1",
+  "errors": [
+   {
+    "message": "text1",
+    "domain": "text2",
+    "reason": "text3"
+   }
+  ],
+  "status": "INVALID_ARGUMENT"
+ }
+}

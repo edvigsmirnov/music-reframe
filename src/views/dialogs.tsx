@@ -18,13 +18,47 @@ function OpenDialog({ kind }: { kind: Dialog }) {
   };
   return (
     <dialog ref={box} onClose={close}>
-      {kind === "settings" ? <SettingsContent /> : <KeysContent />}
+      {typeof kind === "object" ? (
+        <DeleteContent id={kind.deleting} close={() => box.current?.close()} />
+      ) : (
+        <>
+          {kind === "settings" ? <SettingsContent /> : <KeysContent />}
+          <div class="dialog-buttons">
+            <button type="button" class="pill main" onClick={() => box.current?.close()}>
+              {texts.done}
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+/** Asks before a playlist is deleted. "Keep it" comes first, so it has the focus and Enter deletes nothing. */
+function DeleteContent({ id, close }: { id: string; close: () => void }) {
+  const { playlists, editing } = useApp();
+  const { playlist, isComplete } = playlists.playlist(id).value;
+  if (!playlist) return null;
+  return (
+    <>
+      <h2>{texts.deleteQuestion(playlist.title)}</h2>
+      <p>{texts.deleteConsequences(isComplete ? playlist.entries.length : null)}</p>
       <div class="dialog-buttons">
-        <button type="button" class="pill main" onClick={() => box.current?.close()}>
-          {texts.done}
+        <button type="button" class="pill" onClick={close}>
+          {texts.keepPlaylist}
+        </button>
+        <button
+          type="button"
+          class="pill danger"
+          onClick={() => {
+            close();
+            editing.delete(id);
+          }}
+        >
+          {texts.deletePlaylist}
         </button>
       </div>
-    </dialog>
+    </>
   );
 }
 

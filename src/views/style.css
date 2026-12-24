@@ -98,7 +98,8 @@ button {
   background: var(--bg-raised);
   color: var(--text);
 }
-.icon:disabled {
+.icon:disabled,
+.pill:disabled {
   opacity: 0.35;
   pointer-events: none;
 }
@@ -162,7 +163,7 @@ button {
 .pill > .sign {
   margin-left: calc(-3 * var(--u));
 }
-input[type="search"] {
+input:is([type="search"], [type="text"]) {
   background: var(--bg-raised);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -170,7 +171,7 @@ input[type="search"] {
   outline: none;
   min-width: 0;
 }
-input[type="search"]:focus {
+input:is([type="search"], [type="text"]):focus {
   border-color: var(--focus);
 }
 .cover {
@@ -382,6 +383,14 @@ input[type="search"]:focus {
 .playlist.on-right {
   box-shadow: inset -3px 0 0 var(--focus);
 }
+.playlist.drop {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+.playlist .has-dragged {
+  color: var(--ok);
+  font-size: calc(12 * var(--u));
+}
 .playlist .title {
   flex: 1;
 }
@@ -500,6 +509,9 @@ input[type="search"]:focus {
 .row.not-available {
   opacity: 0.45;
 }
+.row.saving {
+  opacity: 0.5;
+}
 .row .number {
   color: var(--muted);
   font-size: calc(12 * var(--u));
@@ -613,9 +625,20 @@ input[type="search"]:focus {
 .row:hover .row-actions {
   display: flex;
 }
-.dragging .row-actions,
+.dragging .row .row-actions,
 .dragging .hover-action {
   display: none;
+}
+/* The bar lies over the last rows, which can be the place to drop. */
+.dragging .selection-bar {
+  opacity: 0.2;
+  pointer-events: none;
+}
+.drop-room {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }
 .row .lines {
   display: grid;
@@ -637,6 +660,10 @@ input[type="search"]:focus {
   }
 }
 @container (max-width: 54.5em) {
+  /* The menu of the playlist leads there too. */
+  .list-head .duplicates {
+    display: none;
+  }
   .row {
     grid-template-columns: calc(34 * var(--u)) minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) calc(34 * var(--u)) calc(
         48 *
@@ -651,6 +678,9 @@ input[type="search"]:focus {
   }
 }
 @container (max-width: 40em) {
+  .copy-groups .release-facts {
+    display: none;
+  }
   .row {
     grid-template-columns: calc(34 * var(--u)) minmax(0, 5fr) minmax(0, 3fr) calc(34 * var(--u)) calc(48 * var(--u));
   }
@@ -725,9 +755,10 @@ input[type="search"]:focus {
   inset: 0;
   z-index: 19;
 }
+/* Above a message that shows at the same time. */
 .menu {
   position: fixed;
-  z-index: 20;
+  z-index: 31;
   min-width: 200px;
   padding: 5px;
   background: var(--bg-over);
@@ -759,14 +790,49 @@ input[type="search"]:focus {
   font-size: calc(12 * var(--u));
   color: var(--muted);
 }
+.picker {
+  width: calc(270 * var(--u));
+}
+.picker input {
+  width: 100%;
+  margin: calc(4 * var(--u)) 0;
+}
+.name-field {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+.name-field .pill {
+  width: auto;
+  border-radius: 999px;
+}
+.pill.danger {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+.picker-list {
+  max-height: calc(280 * var(--u));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.picker .already {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  color: var(--ok);
+  font-size: calc(12 * var(--u));
+  white-space: nowrap;
+}
 .toast {
   display: flex;
   align-items: center;
   gap: calc(12 * var(--u));
+  width: max-content;
   max-width: 92vw;
   position: fixed;
   left: 50%;
-  bottom: calc(78 * var(--u));
+  bottom: calc(78 * var(--u) + var(--message-lift, 0px));
   transform: translateX(-50%);
   z-index: 30;
   padding: calc(8 * var(--u)) calc(14 * var(--u));
@@ -774,6 +840,36 @@ input[type="search"]:focus {
   border: 1px solid #44444b;
   border-radius: 8px;
   box-shadow: 0 8px 24px #000a;
+}
+
+.toast .pill {
+  flex: none;
+}
+.history-button.needs-decision {
+  color: var(--accent);
+}
+.small-row.edit-row {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: calc(7 * var(--u));
+}
+.small-row.edit-row .main {
+  flex-basis: calc(160 * var(--u));
+  white-space: normal;
+}
+.edit-buttons {
+  display: flex;
+  gap: calc(10 * var(--u));
+  margin-left: auto;
+}
+.edit-buttons:empty {
+  display: none;
+}
+.edit-row.needs-decision .side {
+  color: var(--accent);
+}
+.edit-row.undone .main {
+  color: var(--muted);
 }
 
 [role="img"] {
@@ -916,6 +1012,29 @@ input[type="search"]:focus {
   font-size: calc(13 * var(--u));
   color: var(--muted);
 }
+.actions > .side {
+  align-self: center;
+  color: var(--muted);
+  font-size: calc(12 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+.all-here {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: calc(3 * var(--u));
+  color: var(--ok);
+  font-size: calc(12 * var(--u));
+  white-space: nowrap;
+}
+.place-row > .add-missing {
+  padding: calc(3 * var(--u)) calc(9 * var(--u));
+  font-size: calc(12 * var(--u));
+}
+/* The names of a release need the room its play button takes while it cannot be seen. */
+.place-row:not(:hover):has(> .add-missing, > .all-here) > .hover-action {
+  display: none;
+}
 .actions.more {
   padding-top: calc(8 * var(--u));
 }
@@ -966,6 +1085,12 @@ input[type="search"]:focus {
 .small-row.not-available {
   opacity: 0.45;
 }
+.small-row.saving {
+  opacity: 0.5;
+}
+.small-row.placed {
+  background: var(--selected);
+}
 .hover-action {
   visibility: hidden;
   color: var(--muted);
@@ -1011,6 +1136,38 @@ input[type="search"]:focus {
 }
 .large .library-rows .cover.round {
   border-radius: 50%;
+}
+/* Skipped out of view as well: across playlists there can be hundreds of groups. */
+.copy-groups section {
+  padding: calc(6 * var(--u)) 0;
+  border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-height: calc(110 * var(--u));
+}
+.copy-groups .group,
+.copy-groups .small-row {
+  padding-left: calc(16 * var(--u));
+  padding-right: calc(16 * var(--u));
+}
+.copy-groups .group b {
+  color: var(--text);
+}
+.copy-groups .warning {
+  color: var(--warning);
+  white-space: nowrap;
+}
+.copy-groups .small-row {
+  min-height: var(--row);
+}
+.copy-groups .suggested {
+  color: var(--ok);
+  font-size: calc(12 * var(--u));
+  white-space: nowrap;
+}
+.copy-groups .release-facts {
+  min-width: calc(78 * var(--u));
+  text-align: right;
+  white-space: nowrap;
 }
 .lyrics,
 .credits {
@@ -1133,6 +1290,13 @@ input[type="search"]:focus {
   display: grid;
   min-width: 0;
 }
+/* A button is cut without "…" by the text around it, so it cuts its own text. */
+.player .names > .cut > button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .player .names .artist {
   font-size: calc(12 * var(--u));
   color: var(--muted);
@@ -1233,8 +1397,9 @@ input[type="search"]:focus {
 }
 
 @media (max-width: 1000px) {
-  /* The title of the playing song opens the same. */
-  .player .lyrics-button {
+  /* The title of the playing song opens the same, and the menu of the top bar finds the duplicates. */
+  .player .lyrics-button,
+  .all-duplicates {
     display: none;
   }
   .layout {
@@ -1270,6 +1435,9 @@ input[type="search"]:focus {
   }
 }
 @media (max-width: 720px) {
+  .brand {
+    display: none;
+  }
   .player .cover,
   .player .time:not(.elapsed) {
     display: none;
@@ -1295,6 +1463,7 @@ dialog h2 {
 }
 .dialog-buttons {
   display: flex;
+  gap: calc(8 * var(--u));
   justify-content: flex-end;
   margin-top: calc(16 * var(--u));
 }

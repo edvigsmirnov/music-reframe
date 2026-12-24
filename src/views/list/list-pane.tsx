@@ -1,11 +1,14 @@
 import { useApp } from "../../state/app.ts";
+import { DuplicatesView } from "../../state/duplicates-view.ts";
 import { LibraryView } from "../../state/library-view.ts";
 import type { ListView } from "../../state/list-view.ts";
 import { RecommendedView } from "../../state/recommended-view.ts";
 import { ReleasesView } from "../../state/releases-view.ts";
 import { texts } from "../../texts/en.ts";
 import { Empty } from "../common.tsx";
+import { useSongDrop } from "../song-drop.ts";
 import { ColumnHeads } from "./column-heads.tsx";
+import { DuplicatesPane } from "./duplicates-pane.tsx";
 import { LibraryPane } from "./library-pane.tsx";
 import { ListHead, SectionChoices } from "./list-head.tsx";
 import { LoadingRows, Notice, Unreadable } from "./list-states.tsx";
@@ -20,6 +23,7 @@ export function ListPane() {
   if (view instanceof RecommendedView) return <RecommendedPane view={view} />;
   if (view instanceof ReleasesView) return <ReleasesPane view={view} />;
   if (view instanceof LibraryView) return <LibraryPane view={view} />;
+  if (view instanceof DuplicatesView) return <DuplicatesPane view={view} />;
   if (view) return <OpenList view={view} />;
   return (
     <main class="list">
@@ -52,6 +56,16 @@ function OpenList({ view }: { view: ListView }) {
   );
 }
 
+function EmptyPlaylist({ id }: { id: string }) {
+  const { editing } = useApp();
+  const isOwn = editing.isEditable(id);
+  return (
+    <div class="drop-room" {...useSongDrop("list", id, isOwn)}>
+      <Empty>{isOwn ? texts.emptyOwnPlaylist : texts.emptyPlaylist}</Empty>
+    </div>
+  );
+}
+
 function ListBody({ view, isLarge }: { view: ListView; isLarge: boolean }) {
   const { place } = view;
   const { playlist, problem } = view.content.value;
@@ -59,7 +73,7 @@ function ListBody({ view, isLarge }: { view: ListView; isLarge: boolean }) {
   if (!playlist) return <LoadingRows />;
   if (playlist.entries.length === 0) {
     if (place.kind === "library") return <Empty>{texts.emptyLibrary[place.id]}</Empty>;
-    return <Empty>{place.kind === "playlist" ? texts.emptyPlaylist : texts.noSongs}</Empty>;
+    return place.kind === "playlist" ? <EmptyPlaylist id={place.id} /> : <Empty>{texts.noSongs}</Empty>;
   }
   if (view.rows.value.length === 0) return <Empty>{texts.noMatch(view.filter.value)}</Empty>;
   // A list of its own per view, so each one starts at its own scroll position.

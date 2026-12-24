@@ -26,7 +26,7 @@ export function PlayerBar() {
 }
 
 function PlayingSong({ song }: { song: Song }) {
-  const { player, openSong } = useApp();
+  const { player, openSong, isSignedIn, menu } = useApp();
   const facts = [namesOf(song.artists), song.album?.name].filter(Boolean).join(" · ");
   const { isAd } = player.state.value;
   return (
@@ -53,6 +53,13 @@ function PlayingSong({ song }: { song: Song }) {
         )}
       </div>
       {!isAd && <HeartButton key={song.videoId} song={song} />}
+      {!isAd && isSignedIn && (
+        <IconButton
+          icon="addTo"
+          label={texts.addToPlaylist}
+          onClick={(event) => menu.pickPlaylist([song], { event })}
+        />
+      )}
     </>
   );
 }

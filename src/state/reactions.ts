@@ -5,7 +5,14 @@ import { texts } from "../texts/en.ts";
 import type { Like, Song } from "../youtube/types.ts";
 import type { Messages } from "./messages.ts";
 
-type Parts = { likes: Likes; follows: Follows; newReleases: NewReleases; messages: Messages };
+type Parts = {
+  likes: Likes;
+  follows: Follows;
+  newReleases: NewReleases;
+  messages: Messages;
+  /** Sets a like as an edit, after those under way. */
+  likeByEdit: (song: Song, like: Like) => Promise<void>;
+};
 
 const SAID: Record<Like, (title: string) => string> = {
   like: texts.addedToLiked,
@@ -40,7 +47,9 @@ export class Reactions {
   }
 
   async #setLike(song: Song, like: Like, before: Like) {
-    const { likes, messages } = this.#parts;
+    const { likes, messages, likeByEdit } = this.#parts;
+    // The edit would set its own like after this one, so the change waits its turn behind it.
+    if (likes.isInEdit(song)) return likeByEdit(song, like);
     messages.say(SAID[like](song.title), { label: texts.undo, run: () => this.#setLike(song, before, like) });
     try {
       await likes.set(song, like);

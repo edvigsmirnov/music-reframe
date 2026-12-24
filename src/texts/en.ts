@@ -1,9 +1,21 @@
+import type { LeftOutCounts } from "../rules/edit-steps.ts";
 import type { LibrarySection, SongSection } from "../rules/places.ts";
 import type { PlaylistOrder } from "../rules/playlist-order.ts";
-import type { SortColumn } from "../rules/sorting.ts";
+import type { Sort, SortColumn } from "../rules/sorting.ts";
+import type { Privacy } from "../youtube/types.ts";
 
 const plurals = new Intl.PluralRules("en");
 const songs = (count: number) => `${count.toLocaleString("en")} ${plurals.select(count) === "one" ? "song" : "songs"}`;
+
+function leftOutSongs({ refused, staying }: LeftOutCounts): string[] {
+  const facts: string[] = [];
+  if (refused) facts.push(`${songs(refused)} not taken by YouTube Music`);
+  if (staying)
+    facts.push(
+      `${songs(staying)} not moved, because the other playlist no longer has ${staying === 1 ? "it" : "them"}`,
+    );
+  return facts;
+}
 
 function duration(seconds: number): string {
   const minutes = Math.round(seconds / 60);
@@ -36,6 +48,7 @@ const kinds = {
   song: "Song",
   mood: "Mood or genre",
   library: "Library",
+  history: "History of changes",
 };
 
 const librarySections: Record<LibrarySection, string> = {
@@ -80,6 +93,7 @@ export const texts = {
   queue: "Queue",
   queueFacts: (count: number, seconds: number, from: string | null) =>
     [` · ${count.toLocaleString("en")} next, ${duration(seconds)}`, from && `from ${from}`].filter(Boolean).join(" · "),
+  queueFrom: (title: string) => `From ${title}`,
   queueEmpty: "Nothing plays yet. Double-click a song to play it.",
   queueEnd: "Nothing comes next. Drag songs here, or start a radio from a song's menu.",
   autoplay: "Autoplay similar songs when the queue ends",
@@ -89,6 +103,40 @@ export const texts = {
   removeFromQueue: "Remove from the queue",
   playNext: "Play next",
   addToQueue: "Add to the queue",
+  addToPlaylist: "Add to playlist…",
+  moveToPlaylist: "Move to playlist…",
+  moveSongsTo: (count: number) => `Move ${songs(count)} to`,
+  moveToAnother: "Move to…",
+  toTop: "To top",
+  moveToTop: "Move to the top",
+  toEnd: "To end",
+  moveToEnd: "Move to the end",
+  remove: "Remove",
+  removeFromPlaylist: "Remove from this playlist",
+  removeKey: "Remove from this playlist (Delete)",
+  hasAllDragged: "Has these songs already",
+  addAfterSelected: "Add after the selected song",
+  addTo: "Add to",
+  addSongsTo: (count: number) => `Add ${songs(count)} to`,
+  addToAnother: "Add to…",
+  addMissing: (count: number, hasSome: boolean) => `Add ${count.toLocaleString("en")}${hasSome ? " missing" : ""}`,
+  addMissingHint: (count: number, playlist: string) => `Add ${songs(count)} that “${playlist}” does not have`,
+  allHere: "All here",
+  allHereHint: (playlist: string) => `“${playlist}” has all of these songs`,
+  checkingReleases: (done: number, total: number) => `Checking releases… ${done} of ${total}`,
+  releasesUnread: (count: number) =>
+    count === 1 ? "1 release could not be read" : `${count} releases could not be read`,
+  addToNamed: (playlist: string) => `Add to “${playlist}”`,
+  addNamedTo: (song: string, playlist: string) => `Add ${song} to ${playlist}`,
+  findPlaylist: "Find a playlist or name a new one",
+  alreadyThere: "already there",
+  noSongsToAdd: "There are no songs to add, or they cannot be read at the moment.",
+  newPlaylistNamed: (title: string) => `New playlist “${title}”`,
+  playlistsUnread: (count: number) =>
+    count === 1 ? "1 playlist is not read yet" : `${count} playlists are not read yet`,
+  saveQueue: "Save",
+  saveQueueHint: "Save the queue as a playlist",
+  savedQueue: (from: string | null) => (from ? `${from}, saved queue` : "Saved queue"),
   playingNext: (count: number) => `Playing next: ${songs(count)}`,
   addedToQueue: (count: number) => `Added to the queue: ${songs(count)}`,
   nothingToPlay: "There is no song to play here.",
@@ -188,6 +236,127 @@ export const texts = {
   googleAccount: "Google account",
   signOut: "Sign out",
 
+  history: "History",
+  historyHint: "Changes you made to playlists and likes, with undo",
+  showHistory: "Show",
+  noEdits: "Changes to playlists show here. Each one can be undone.",
+  savingEdits: (count: number) => (count === 1 ? "Saving 1 change…" : `Saving ${count} changes…`),
+  stoppedEdits: (count: number) => (count === 1 ? "1 change was interrupted" : `${count} changes were interrupted`),
+  editedAt: (time: Date) => dateAndTime.format(time),
+  editStates: {
+    saving: "Saving…",
+    saved: "saved and checked",
+    undoing: "Undoing…",
+    undone: "undone",
+    stopped: "interrupted",
+  },
+  editProblems: {
+    refused: "YouTube Music refused it",
+    "signed out": "you are not signed in to this account",
+    unreachable: "YouTube Music did not answer",
+    "not shown": "YouTube Music answered but does not show the change",
+    changed: "YouTube Music changed something and the playlist cannot be read",
+    closed: "the tab was closed before it was saved",
+  },
+  editStopped: (label: string, problem: string) => `Not finished: ${label} (${problem})`,
+  editWithLeftOut: (label: string, counts: LeftOutCounts) => `${label}: ${leftOutSongs(counts).join(", ")}`,
+  leftOutSongs,
+  editNotStored: "The browser could not store the change, so it was not made.",
+  finish: "Finish",
+  finishHint: "Do what is left of this change",
+  dismiss: "Dismiss",
+  dismissHint: "Leave this change as it is",
+  undone: (label: string) => `Undone: ${label}`,
+  addedSongs: (count: number, title: string, present: number, unavailable: number) =>
+    [
+      `Added ${songs(count)} to ${title}`,
+      present && `${present.toLocaleString("en")} already there`,
+      unavailable && `${unavailable.toLocaleString("en")} not available`,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  movedSongs: (count: number, from: string, to: string) => `Moved ${songs(count)} from ${from} to ${to}`,
+  removedSongs: (count: number, title: string) => `Removed ${songs(count)} from ${title}`,
+  removedDuplicates: (count: number, title: string | null, playlists: number) =>
+    `Removed ${count === 1 ? "1 duplicate" : `${count} duplicates`} from ${title ?? `${playlists} playlists`}`,
+  reorderedSongs: (count: number, title: string) => `Moved ${songs(count)} in ${title}`,
+  saveSorting: "Save this order",
+  saveSortingHint: "Give the playlist this order on YouTube Music, also the songs the filter hides",
+  savedSorting: (title: string, { column, isDescending }: Sort) =>
+    `Saved ${title} sorted by ${columns[column].toLowerCase()}${isDescending ? ", descending" : ""}`,
+  reverseOrder: "Reverse the order",
+  reversedPlaylist: (title: string) => `Reversed ${title}`,
+  shuffleOrder: "Shuffle the order",
+  shuffledPlaylist: (title: string) => `Shuffled the order of ${title}`,
+  alreadyInOrder: (title: string) => `${title} has this order already`,
+
+  duplicates: "Duplicates",
+  duplicatesIn: (title: string) => `Duplicates in ${title}`,
+  findDuplicates: "Find duplicates",
+  findAllDuplicates: "Find duplicates in all playlists",
+  duplicateCount: (count: number) => (count === 1 ? "1 duplicate" : `${count.toLocaleString("en")} duplicates`),
+  duplicateCountHint: "Songs that are in this playlist more than once",
+  insideEach: "Inside each playlist",
+  acrossAll: "Across playlists",
+  songsRepeated: (count: number) => `${songs(count)} more than once`,
+  songsAcross: (count: number) => `${songs(count)} in several places · tick what to remove`,
+  readingPlaylists: (done: number, total: number) => `Reading playlists: ${done} of ${total}`,
+  comparingVersions: (done: number, total: number) => `Comparing versions: ${done} of ${total}`,
+  checkingCopies: (done: number, total: number) => `Checking the copies: ${done} of ${total} playlists`,
+  copiesUnread: "Not every copy could be checked, so some cannot be ticked",
+  sameRecording: "same recording",
+  differentVersions: "different versions",
+  noCopyStays: "No copy stays",
+  placeInList: (number: number) => `No. ${number.toLocaleString("en")}`,
+  placeInPlaylist: (title: string, number: number) => `${title}, no. ${number.toLocaleString("en")}`,
+  suggestedToKeep: "suggested to keep",
+  suggestedToKeepHint: "The version from the release with the most songs",
+  removeTicked: (count: number) => `Remove ${count.toLocaleString("en")}`,
+  removeTickedHint: "Remove the ticked copies",
+  removeNamedFrom: (song: string, playlist: string) => `Remove ${song} from ${playlist}`,
+  backToPlaylist: "Back to the playlist",
+  noDuplicates: "There are no duplicates.",
+  duplicatesSignedOut: "Sign in to find duplicates in your playlists.",
+  createdPlaylist: (title: string, count: number) =>
+    count ? `Created ${title} with ${songs(count)}` : `Created ${title}`,
+  renamedPlaylist: (before: string, title: string) => `Renamed ${before} to ${title}`,
+  changedPrivacy: (title: string, privacy: string) => `Made ${title} ${privacy.toLowerCase()}`,
+  privacies: { PRIVATE: "Private", UNLISTED: "Unlisted", PUBLIC: "Public" } satisfies Record<Privacy, string>,
+  deletedPlaylist: (title: string) => `Deleted ${title}`,
+  likedSongs: (count: number) => `Liked ${songs(count)}`,
+  unlikedSongs: (count: number) => `Unliked ${songs(count)}`,
+  dislikedSongs: (count: number) => `Disliked ${songs(count)}`,
+  newPlaylist: "New playlist",
+  newPlaylistName: "Name of the new playlist",
+  createPlaylist: "Create",
+  playlistName: "Name of the playlist",
+  renamePlaylist: "Rename…",
+  rename: "Rename",
+  changePrivacy: "Privacy…",
+  whoCanOpen: "Who can open this playlist",
+  askToDelete: "Delete…",
+  deleteQuestion: (title: string) => `Delete “${title}”?`,
+  /** Without a number while the playlist is still read. */
+  deleteConsequences: (count: number | null) =>
+    `YouTube Music deletes the playlist with its ${count === null ? "songs" : songs(count)}. The songs stay in your other playlists. History keeps a copy, from which you can create it again, with a new address.`,
+  keepPlaylist: "Keep it",
+  deletePlaylist: "Delete playlist",
+
+  saveToFile: "Save a copy as a file",
+  saveAllToFile: "Save all playlists to a file",
+  tableHeads: ["Playlist", "Title", "Artists", "Album", "Length", "Address"],
+  allPlaylistsFile: (day: string) => `Playlists ${day}.csv`,
+  savedToFile: (title: string) => `Saved ${title} to a file`,
+  savedAllToFile: (count: number, unread: number) =>
+    `Saved ${count === 1 ? "1 playlist" : `${count} playlists`} to a file${unread ? `; ${unread} could not be read` : ""}`,
+  readingAllPlaylists: "Reading your playlists…",
+  readingSongs: "Reading the songs…",
+  playlistNotSaved: "Nothing was saved: YouTube Music cannot be read at the moment.",
+  alreadyIn: (title: string) => `Already in ${title}`,
+  nothingToAdd: "There is no song here that can be added.",
+  moveInstead: "Move instead",
+  changesOfPlaylist: "Changes to this playlist",
+
   library: "Library",
   librarySections,
   emptyLibrary,
@@ -282,6 +451,8 @@ export const texts = {
     backOnRight: "Back on the right side",
     search: "Search",
     queue: "Go to the queue",
+    remove: "Remove the selected songs from the playlist",
+    moveByDrop: "Move dragged songs instead of adding them",
     close: "Leave a text field, or clear the selection",
     showKeys: "Show these keys",
   },
@@ -289,6 +460,7 @@ export const texts = {
   loading: "Loading",
   noMatch: (typed: string) => `Nothing here matches “${typed}”.`,
   emptyPlaylist: "This playlist is empty.",
+  emptyOwnPlaylist: "This playlist is empty. Search for a song and drag it here.",
   noSongs: "There are no songs here.",
   chooseList: "Choose a playlist on the left.",
   listChanged: "YouTube Music changed something and this list cannot be read. Playback goes on.",

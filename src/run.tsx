@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { browserHistory } from "./browser-history.ts";
 import type { PageLink } from "./page-link.ts";
+import { saveFile } from "./save-file.ts";
 import { isPageWindowOpen, placeVideo, type Screen } from "./screen.ts";
 import { type App, createApp } from "./state/app.ts";
 import { pressKey } from "./state/keys.ts";
@@ -29,7 +30,7 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
     if (app) return app.followAddress();
     try {
       const link = await connect();
-      app = await createApp({ link, store, settings, history: browserHistory, placeVideo, showNormalPage });
+      app = await createApp({ link, store, settings, history: browserHistory, placeVideo, saveFile, showNormalPage });
       render(<AppView app={app} />, screen.root);
       if (app.isSignedIn) keepReleasesFresh(app);
     } catch (error) {
@@ -58,6 +59,14 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
     };
     addEventListener(name, listen, true);
   }
+
+  addEventListener("beforeunload", (event) => {
+    if (app?.edits.isBusy) event.preventDefault();
+  });
+  // Other tabs edit too, and a tab that closed can have left an edit unfinished.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && app?.isSignedIn) app.edits.load();
+  });
 
   if (settings.startPage.value === "normal") showNormalPage();
   else await showOurs();

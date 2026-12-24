@@ -6,7 +6,7 @@ import { Playlists } from "../../src/library/playlists.ts";
 import { SongLists } from "../../src/library/song-lists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { MemoryStore } from "../memory-store.ts";
-import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 function setUp() {
   const youtube = new PretendYouTube();
@@ -91,5 +91,29 @@ test("the songs of the library are read by the name of their page", async () => 
   assert.deepEqual(
     videoIdsOf(list),
     youtube.music.library.songs.map(({ id }) => id),
+  );
+});
+
+test("a playlist whose reading breaks off gives no songs instead of a part of them", async () => {
+  const { youtube, lists } = setUp();
+  const long = youtube.music.playlists.find(({ entries }) => entries.length > SONGS_PER_ANSWER);
+  assert.ok(long, "a playlist takes several answers");
+  const { call } = youtube;
+  youtube.call = (name, send) => {
+    if (youtube.requests.length === 1) youtube.failNext("/browse", "refuse");
+    return call(name, send);
+  };
+  assert.deepEqual(await lists.songsOf({ kind: "playlist", id: long.id }), []);
+  assert.equal(youtube.requests.length, 2);
+});
+
+test("all songs of a playlist that takes several answers are given", async () => {
+  const { youtube, lists } = setUp();
+  const long = youtube.music.playlists.find(({ entries }) => entries.length > SONGS_PER_ANSWER);
+  assert.ok(long, "a playlist takes several answers");
+  const songs = await lists.songsOf({ kind: "playlist", id: long.id });
+  assert.deepEqual(
+    songs.map(({ videoId }) => videoId),
+    long.entries.map(({ song }) => song.id),
   );
 });

@@ -1,14 +1,11 @@
 import { computed, type ReadonlySignal, signal } from "@preact/signals";
-import type { AlbumState, Albums } from "../library/albums.ts";
+import { type Albums, isAnswered } from "../library/albums.ts";
 import type { PlaylistState } from "../library/playlists.ts";
 import type { SongList } from "../library/song-lists.ts";
 import { matches, songText } from "../rules/matching.ts";
 import type { SongPlace } from "../rules/places.ts";
 import { type NumberedEntry, nextSort, type Sort, type SortColumn, sortEntries } from "../rules/sorting.ts";
-import type { Entry, Song } from "../youtube/types.ts";
-
-/** An album that cannot be read counts too, so a sorting does not wait for it for ever. */
-const isAnswered = ({ album, problem }: AlbumState) => album !== null || problem !== null;
+import type { Entry } from "../youtube/types.ts";
 
 /** One opened list of songs with everything the user set in it, kept for the way back. */
 export class ListView {
@@ -22,6 +19,8 @@ export class ListView {
   readonly focusedId = signal<string | null>(null);
   /** The rows on screen order: filtered and sorted. */
   readonly rows: ReadonlySignal<NumberedEntry[]>;
+  /** The selected rows on screen, in their order there. */
+  readonly selectedEntries: ReadonlySignal<Entry[]>;
   /** How many albums of the list have a known year while a sorting by year waits for the others, else null. */
   readonly yearProgress: ReadonlySignal<{ known: number; total: number } | null>;
   readonly totalSeconds: ReadonlySignal<number>;
@@ -50,6 +49,11 @@ export class ListView {
     });
     this.totalSeconds = computed(() => this.#entries.value.reduce((sum, { song }) => sum + (song.seconds ?? 0), 0));
     this.rows = computed(() => this.#arrange(this.filter.value, this.#sortInEffect()));
+    this.selectedEntries = computed(() => {
+      const selected = this.selected.value;
+      if (!selected.size) return [];
+      return this.rows.value.map(({ entry }) => entry).filter(({ entryId }) => selected.has(entryId));
+    });
   }
 
   /** Gives the rows in the filter and order of this moment whenever it is called, with the songs that arrived since. */
@@ -57,6 +61,12 @@ export class ListView {
     const typed = this.filter.value;
     const sort = this.#sortInEffect();
     return () => this.#arrange(typed, sort);
+  }
+
+  /** The ids of all rows in the sorting on screen, also of those the filter hides; null without a sorting in effect. */
+  sortedIds(): string[] | null {
+    const sort = this.#sortInEffect();
+    return sort && this.#arrange("", sort).map(({ entry }) => entry.entryId);
   }
 
   #sortInEffect(): Sort | null {
@@ -92,10 +102,21 @@ export class ListView {
     this.focusedId.value = id;
   }
 
-  /** The songs a row stands for: all selected ones when it is one of them, in the order on screen, else its own. */
-  songsWith({ entryId, song }: Entry): Song[] {
-    if (!this.selected.value.has(entryId)) return [song];
-    return this.rows.value.filter(({ entry }) => this.selected.value.has(entry.entryId)).map(({ entry }) => entry.song);
+  /** The entries a row stands for: all selected ones when it is one of them, in the order on screen, else its own. */
+  entriesWith(entry: Entry): Entry[] {
+    return this.selected.value.has(entry.entryId) ? this.selectedEntries.value : [entry];
+  }
+
+  /** Unselects entries that are about to go. When the mark is on one of them, it moves on to the row that takes its place. */
+  leave(entries: Entry[]) {
+    const leaving = new Set(entries.map(({ entryId }) => entryId));
+    const rows = this.rows.value.map(({ entry }) => entry.entryId);
+    this.selected.value = new Set([...this.selected.value].filter((id) => !leaving.has(id)));
+    const from = this.focusedIndex();
+    if (from < 0 || !leaving.has(rows[from] as string)) return;
+    const stays = (id: string) => !leaving.has(id);
+    this.focusedId.value = rows.slice(from).find(stays) ?? rows.findLast(stays) ?? null;
+    this.#anchorId = this.focusedId.value;
   }
 
   selectAll() {

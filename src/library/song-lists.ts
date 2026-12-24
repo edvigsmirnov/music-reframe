@@ -43,6 +43,14 @@ export class SongLists {
     return { playlist: this.#playlist, album: this.#album, artist: this.#artist }[place.kind](place.id);
   }
 
+  /** All songs of a place, read first when they are not known yet; none when a part of them cannot be read. */
+  async songsOf(place: SongPlace): Promise<Song[]> {
+    const { content, open } = this.of(place);
+    await open();
+    const { playlist, isComplete } = content.value;
+    return playlist && isComplete ? playlist.entries.map(({ song }) => song) : [];
+  }
+
   #playlist = (id: string): SongList => ({
     content: this.#playlists.playlist(id),
     open: () => this.#playlists.open(id),

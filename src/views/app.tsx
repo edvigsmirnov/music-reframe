@@ -29,10 +29,16 @@ function keepFocus(event: MouseEvent) {
   if (focused instanceof HTMLInputElement) focused.blur();
 }
 
-/** A checkbox takes the focus with its click. One ticked with the mouse gives it back, so Space plays and pauses. */
+/**
+ * A checkbox takes the focus with its click. One ticked with the mouse gives it back, so Space plays and pauses; in a
+ * row the arrow keys then go on from there.
+ */
 function leaveCheckbox({ target, detail }: MouseEvent) {
   // A click made with the keyboard counts no presses of the mouse.
-  if (detail > 0 && target instanceof HTMLInputElement && target.type === "checkbox") target.blur();
+  if (detail === 0 || !(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
+  const row = target.closest<HTMLElement>("[data-row]");
+  if (row) row.focus();
+  else target.blur();
 }
 
 function Frame() {

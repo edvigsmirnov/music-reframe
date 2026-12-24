@@ -85,7 +85,7 @@ test("repeating one song is switched in the page's own queue", async () => {
 });
 
 test("a change of what comes next waits for the song that is being started", async () => {
-  const started = startSongs({ videoIds: ["chosen", "old next"] });
+  const started = startSongs({ videoIds: ["chosen", "chosen next"] });
   const changed = setUpcoming({ playing: "chosen", videoIds: ["added next"] });
   await new Promise(setImmediate);
   page.answer("added next");

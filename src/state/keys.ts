@@ -13,6 +13,8 @@ export const SHORTCUTS: [keys: string, meaning: string][] = [
   ["↑ ↓", texts.keys.move],
   ["Shift + ↑ ↓", texts.keys.extend],
   ["Ctrl + A", texts.keys.selectAll],
+  ["Delete", texts.keys.remove],
+  ["Shift + drop", texts.keys.moveByDrop],
   ["Enter", texts.keys.play],
   ["Alt + ← →", texts.keys.travel],
   ["Backspace", texts.keys.backOnRight],
@@ -43,6 +45,10 @@ const actions: Record<string, (app: App) => void> = {
   Enter: ({ lists, playView }) => {
     const view = lists.songView.value;
     if (view && view.focusedIndex() >= 0) playView(view, view.focusedIndex());
+  },
+  Delete: ({ editableView, removeRows }) => {
+    const view = editableView.value;
+    if (view) removeRows({ playlistId: view.place.id, entries: view.selectedEntries.value });
   },
   Escape: ({ lists }) => lists.songView.value?.clearSelection(),
   Backspace: ({ right }) => right.back(),
@@ -86,9 +92,10 @@ export function pressKey(event: KeyboardEvent, app: App, screen: ParentNode & Do
   }
   if (focused instanceof HTMLInputElement) {
     if (name === "Escape") focused.blur();
+    const isCheckbox = focused.type === "checkbox";
     // A text field keeps its keys, and a slider those that move it.
-    if (focused.type === "search" || name.startsWith("Arrow")) return;
-    if (focused.type === "checkbox" && name === " ") return;
+    if (focused.type === "search" || (!isCheckbox && name.startsWith("Arrow"))) return;
+    if (isCheckbox && name === " ") return;
   }
   const goal = goals[name];
   if (goal) {
@@ -101,6 +108,8 @@ export function pressKey(event: KeyboardEvent, app: App, screen: ParentNode & Do
     event.preventDefault();
     return;
   }
+  // With the focus on a row on the right, the user does not mean the songs selected in the list.
+  if (name === "Delete" && focused?.closest("[data-rows]")) return;
   const isPressingButton = focused instanceof HTMLButtonElement && (name === "Enter" || name === " ");
   const action = actions[name];
   if (!action || isPressingButton) return;
@@ -133,6 +142,8 @@ function pressKeyOnRow(name: string, row: HTMLElement): boolean {
   }
   if (name !== "Enter" || !row.dataset.row) return false;
   if (row.dataset.row === "song") row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  // A click on the row itself would move the focus into its checkbox.
+  else if (row.dataset.row === "copy") row.querySelector("input")?.click();
   else row.click();
   return true;
 }
@@ -141,8 +152,8 @@ function pressKeyInMenu(event: KeyboardEvent, { menu }: App, focused: Element | 
   if (event.key === "Escape") menu.close();
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
   event.preventDefault();
-  const buttons = [...(focused?.closest(".menu")?.querySelectorAll("button") ?? [])];
-  const from = buttons.indexOf(focused as HTMLButtonElement);
+  const stops = [...(focused?.closest(".menu")?.querySelectorAll<HTMLElement>("input, button") ?? [])];
+  const from = stops.indexOf(focused as HTMLElement);
   const to = from + (event.key === "ArrowDown" ? 1 : -1);
-  buttons[(to + buttons.length) % buttons.length]?.focus();
+  stops[(to + stops.length) % stops.length]?.focus();
 }

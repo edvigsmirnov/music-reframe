@@ -9,6 +9,7 @@ import { Empty, IconButton } from "../common.tsx";
 import { FoundRows } from "../small-rows.tsx";
 import { AlbumDetail } from "./album-detail.tsx";
 import { ArtistDetail } from "./artist-detail.tsx";
+import { HistoryDetail } from "./history-detail.tsx";
 import { MoodDetail } from "./mood-detail.tsx";
 import { PlaylistDetail } from "./playlist-detail.tsx";
 import { SearchDetail } from "./search-detail.tsx";
@@ -21,6 +22,7 @@ const BODIES = {
   search: SearchDetail,
   song: SongDetail,
   mood: MoodDetail,
+  history: HistoryDetail,
 };
 
 const ScrollBox = createContext<RefObject<HTMLElement | null> | null>(null);
@@ -34,11 +36,16 @@ export function useScrollBox(): RefObject<HTMLElement | null> {
 
 /** The upper part of the right column: what is opened beside the list. */
 export function DetailsPane({ open }: { open: OpenDetail }) {
-  const { right, lists, openList, player, recommendations } = useApp();
+  const { right, lists, openList, player, recommendations, playlists } = useApp();
   const { kind, id } = open.detail;
   /** The same as a place; null for what cannot open in the middle. */
-  const place = kind === "search" || kind === "song" || kind === "mood" ? null : { kind, id };
-  const name = kind === "search" ? id : kind === "mood" ? recommendations.moodName(id) : null;
+  const place = kind === "playlist" || kind === "album" || kind === "artist" ? { kind, id } : null;
+  const names = {
+    search: () => id,
+    mood: () => recommendations.moodName(id),
+    history: () => playlists.playlist(id).value.playlist?.title,
+  };
+  const name = kind in names ? names[kind as keyof typeof names]() : null;
   const isInList = place !== null && lists.isOpen(place);
   const isPlaying = kind === "song" && player.song.value?.videoId === id;
   const pane = useRef<HTMLElement>(null);

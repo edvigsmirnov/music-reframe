@@ -1,4 +1,6 @@
 import { useSignalEffect } from "@preact/signals";
+import { useEffect } from "preact/hooks";
+import { isAnswered } from "../../library/albums.ts";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
 import { toggled } from "../../state/settings.ts";
@@ -8,6 +10,7 @@ import { Choices, IconButton } from "../common.tsx";
 import { Icon } from "../icon.tsx";
 import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, PlaceRow, SongRow } from "../small-rows.tsx";
+import { AddMissing } from "./add-missing.tsx";
 import { Group, Waiting } from "./details-pane.tsx";
 
 const ALL = "all";
@@ -119,6 +122,7 @@ function Releases({ artist, open }: { artist: Artist; open: OpenDetail }) {
             >
               {areNewestReleasesFirst.value ? texts.newestFirst : texts.oldestFirst}
             </button>
+            <AddFromReleases releases={releases} isListed={isComplete || problem !== null} />
           </div>
           <Notice problem={problem} isComplete={isComplete} retry={() => artists.read(artist.id)} />
           {releases.map((release) => (
@@ -130,12 +134,51 @@ function Releases({ artist, open }: { artist: Artist; open: OpenDetail }) {
   );
 }
 
+type AddFromReleasesProps = {
+  /** The releases on screen. */
+  releases: AlbumInfo[];
+  /** False while more releases still arrive. */
+  isListed: boolean;
+};
+
+/** Reads the songs of the releases while a playlist is open that they can be added to, and adds those it does not have. */
+function AddFromReleases({ releases, isListed }: AddFromReleasesProps) {
+  const { albums, editableView } = useApp();
+  const isAdding = editableView.value !== null;
+  const ids = releases.map(({ id }) => id);
+  useEffect(() => {
+    if (isAdding) albums.need(ids);
+  }, [isAdding, ids.join()]);
+  if (!isAdding) return null;
+
+  const states = ids.map((id) => ({ id, state: albums.album(id).value }));
+  const answered = states.filter(({ state }) => isAnswered(state));
+  if (!isListed || answered.length < ids.length) {
+    return <span class="side">{texts.checkingReleases(answered.length, ids.length)}</span>;
+  }
+  const unread = states.filter(({ state }) => !state.album).map(({ id }) => id);
+  const readAgain = async () => {
+    for (const id of unread) await albums.open(id);
+  };
+  return (
+    <>
+      <AddMissing releases={states.flatMap(({ state }) => state.album ?? [])} />
+      {unread.length > 0 && (
+        <button type="button" class="text-button" title={texts.tryAgain} onClick={readAgain}>
+          {texts.releasesUnread(unread.length)}
+        </button>
+      )}
+    </>
+  );
+}
+
 function Release({ release, open }: { release: AlbumInfo; open: OpenDetail }) {
   const { settings, albums, presence } = useApp();
   const { id, title, cover, year, playlistId } = release;
-  // Only an album whose songs were read already can be compared with the open playlist.
-  const songs = albums.album(id).value.album?.songs ?? [];
+  const { album } = albums.album(id).value;
+  const songs = album?.songs ?? [];
   const here = songs.filter((song) => presence.value(song) !== null).length;
+  const count = here > 0 ? texts.songsHere(here, songs.length) : album && texts.songs(songs.length);
   const isUnfolded = settings.areReleasesUnfolded.value !== open.toggledReleases.value.includes(id);
   return (
     <>
@@ -144,7 +187,8 @@ function Release({ release, open }: { release: AlbumInfo; open: OpenDetail }) {
         title={title}
         cover={cover}
         playlistId={playlistId}
-        facts={[year, kindOf(release), here > 0 && texts.songsHere(here, songs.length)].filter(Boolean).join(" · ")}
+        facts={[year, kindOf(release), count].filter(Boolean).join(" · ")}
+        after={album && <AddMissing releases={[album]} />}
         before={
           <IconButton
             icon={isUnfolded ? "down" : "right"}

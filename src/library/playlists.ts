@@ -1,4 +1,4 @@
-import { batch, type ReadonlySignal, type Signal, signal } from "@preact/signals";
+import { batch, computed, type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { LIKED_MUSIC } from "../rules/places.ts";
 import { type RecordStore, Shelf } from "../storage/storage.ts";
 import type { PlaylistStart } from "../youtube/playlist.ts";
@@ -34,8 +34,15 @@ export type PlaylistState = {
 };
 const NOTHING_YET: PlaylistState = { playlist: null, isComplete: false, problem: null };
 
+/** Show the edits under way on what YouTube Music has; without any they give the same object back. */
+export type ShowEdits = {
+  playlist: (id: string, state: PlaylistState) => PlaylistState;
+  list: (list: PlaylistInfo[]) => PlaylistInfo[];
+};
+
 type Known = {
   state: Signal<PlaylistState>;
+  shown: ReadonlySignal<PlaylistState>;
   stored: StoredPlaylist | null;
   loading?: Promise<void>;
   reading?: Promise<void>;
@@ -45,7 +52,7 @@ type Known = {
 
 /** The playlists of one account: the stored copy at once, the fresh one after it. */
 export class Playlists {
-  /** Null until a stored copy or the first answer is there. */
+  /** With the edits under way; null until a stored copy or the first answer is there. */
   readonly list: ReadonlySignal<PlaylistInfo[] | null>;
   readonly listProblem: ReadonlySignal<Problem | null>;
   #list = signal<PlaylistInfo[] | null>(null);
@@ -53,6 +60,7 @@ export class Playlists {
   #listReadAt = 0;
   #listReading: Promise<void> | undefined;
   #known = new Map<string, Known>();
+  #showEdits = signal<ShowEdits>({ playlist: (_, state) => state, list: (list) => list });
   #youtube: YouTubeMusic;
   #lists: Shelf<StoredList>;
   #songs: Shelf<StoredPlaylist>;
@@ -63,7 +71,7 @@ export class Playlists {
     this.#lists = new Shelf(store, `${accountKey}/`, 1);
     this.#songs = new Shelf(store, `${accountKey}/playlist/`, 2);
     this.#now = now;
-    this.list = this.#list;
+    this.list = computed(() => this.#list.value && this.#showEdits.value.list(this.#list.value));
     this.listProblem = this.#listProblem;
   }
 
@@ -103,8 +111,14 @@ export class Playlists {
     }
   }
 
+  /** The playlist with the edits under way. */
   playlist(id: string): ReadonlySignal<PlaylistState> {
-    return this.#get(id).state;
+    return this.#get(id).shown;
+  }
+
+  /** `show` reads the signals that tell of the edits, so every playlist and the list follow them. */
+  showEditsWith(show: ShowEdits) {
+    this.#showEdits.value = show;
   }
 
   /** Shows the stored copy, then reads the playlist again when the copy is older than a minute. */
@@ -128,6 +142,46 @@ export class Playlists {
     return known.reading;
   }
 
+  /**
+   * The playlist as YouTube Music has it, without the edits under way; throws when it cannot be read. A reading younger
+   * than `maxAgeMs` counts too. The songs of a large playlist whose start did not change are taken from the stored copy
+   * unless `isWhole` is set.
+   */
+  async readNow(id: string, { maxAgeMs = 0, isWhole = true } = {}): Promise<Playlist> {
+    const known = this.#get(id);
+    while (known.reading) await known.reading;
+    const { stored } = known;
+    if (stored && !known.hasChanged && this.#now() - stored.readAt < maxAgeMs) return stored.playlist;
+    const fetching = this.#fetch(id, known, isWhole);
+    known.reading = fetching.then(
+      () => {},
+      // Whoever opened the playlist meanwhile waits for this reading and is to learn that it failed.
+      (error) => this.#fail(known, error),
+    );
+    known.reading.then(() => {
+      known.reading = undefined;
+    });
+    return fetching;
+  }
+
+  /** Puts a playlist that was just made into the list, before YouTube Music lists it. */
+  async addToList(playlist: PlaylistInfo): Promise<void> {
+    await this.#changeList((list) => [playlist, ...list.filter(({ id }) => id !== playlist.id)]);
+  }
+
+  async removeFromList(id: string): Promise<void> {
+    await this.#changeList((list) => list.filter((playlist) => playlist.id !== id));
+  }
+
+  /** Counts as a reading, since YouTube Music lists the change a little later. A list that is not there yet stays so. */
+  async #changeList(change: (list: PlaylistInfo[]) => PlaylistInfo[]) {
+    if (!this.#list.value) return;
+    const playlists = change(this.#list.value);
+    this.#list.value = playlists;
+    this.#listReadAt = this.#now();
+    await this.#lists.writeCopy("playlists", { playlists, readAt: this.#listReadAt });
+  }
+
   /** Reads every playlist whose stored copy is missing or has another number of songs, one request at a time. */
   async readMissing(): Promise<void> {
     for (const { id, songCount } of this.#list.value ?? []) {
@@ -141,17 +195,20 @@ export class Playlists {
     }
   }
 
-  /** Carries a like over to the copy of Liked Music, where the song liked last stands first. */
-  async keepLiked(song: Song, isLiked: boolean): Promise<void> {
+  /** Carries likes, the last one last, over to the copy of Liked Music, where the song liked last stands first. */
+  async keepLiked(songs: Song[], isLiked: boolean): Promise<void> {
     const known = this.#get(LIKED_MUSIC);
     known.hasChanged = true;
     await this.#load(LIKED_MUSIC, known);
     // Without a whole copy the next reading brings the change.
     if (!known.stored) return;
     const { playlist } = known.stored;
-    const others = playlist.entries.filter((entry) => entry.song.videoId !== song.videoId);
-    const liked: Entry = { entryId: `liked-${song.videoId}`, song: { ...song, like: "like" } };
-    const entries = isLiked ? [liked, ...others] : others;
+    const changedIds = new Set(songs.map(({ videoId }) => videoId));
+    const others = playlist.entries.filter(({ song }) => !changedIds.has(song.videoId));
+    const liked = songs.toReversed().map((song): Entry => {
+      return { entryId: `liked-${song.videoId}`, song: { ...song, like: "like" } };
+    });
+    const entries = isLiked ? [...liked, ...others] : others;
     const songCount = playlist.songCount && playlist.songCount + entries.length - playlist.entries.length;
     await this.#keep(LIKED_MUSIC, known, { ...known.stored, playlist: { ...playlist, songCount, entries } });
   }
@@ -159,7 +216,8 @@ export class Playlists {
   #get(id: string): Known {
     let known = this.#known.get(id);
     if (!known) {
-      known = { state: signal(NOTHING_YET), stored: null };
+      const state = signal(NOTHING_YET);
+      known = { state, stored: null, shown: computed(() => this.#showEdits.value.playlist(id, state.value)) };
       this.#known.set(id, known);
     }
     return known;
@@ -177,37 +235,58 @@ export class Playlists {
   }
 
   async #read(id: string, known: Known): Promise<void> {
-    await this.#load(id, known);
-    known.hasChanged = false;
     try {
-      const { songs, ...head } = await this.#youtube.playlistStart(id);
-      const checkedAt = this.#now();
-      const { stored } = known;
-      if (stored && isUnchangedLarge(stored, songs.items, head.songCount, checkedAt)) {
-        const playlist = { id, ...head, entries: stored.playlist.entries };
-        await this.#keep(id, known, { playlist, checkedAt, readAt: stored.readAt });
-        return;
-      }
-      let entries = songs.items;
-      for (let { next } = songs; next; ) {
-        // A stored copy stays on screen until the fresh one is complete; without one the songs show as they arrive.
-        if (!stored) known.state.value = { playlist: { id, ...head, entries }, isComplete: false, problem: null };
-        const page = await this.#youtube.moreSongs(next, entries.length);
-        entries = [...entries, ...page.items];
-        next = page.next;
-      }
-      // The parts read before and after a change can miss a song or hold one twice.
-      if (known.hasChanged) return this.#read(id, known);
-      await this.#keep(id, known, { playlist: { id, ...head, entries }, checkedAt, readAt: checkedAt });
+      await this.#fetch(id, known, false);
     } catch (error) {
-      known.state.value = { ...known.state.value, problem: problemOf(error) };
+      this.#fail(known, error);
     }
   }
 
-  async #keep(id: string, known: Known, stored: StoredPlaylist) {
-    known.stored = stored;
-    known.state.value = { playlist: stored.playlist, isComplete: true, problem: null };
+  #fail({ state }: Known, error: unknown) {
+    state.value = { ...state.value, problem: problemOf(error) };
+  }
+
+  async #fetch(id: string, known: Known, isWhole: boolean): Promise<Playlist> {
+    await this.#load(id, known);
+    known.hasChanged = false;
+    const { songs, ...head } = await this.#youtube.playlistStart(id);
+    const checkedAt = this.#now();
+    const { stored } = known;
+    if (!isWhole && stored && isUnchangedLarge(stored, songs.items, head.songCount, checkedAt)) {
+      const playlist = { id, ...head, entries: stored.playlist.entries };
+      return this.#keep(id, known, { playlist, checkedAt, readAt: stored.readAt });
+    }
+    let entries = songs.items;
+    for (let { next } = songs; next; ) {
+      // A stored copy stays on screen until the fresh one is complete; without one the songs show as they arrive.
+      if (!stored) known.state.value = { playlist: { id, ...head, entries }, isComplete: false, problem: null };
+      const page = await this.#youtube.moreSongs(next, entries.length);
+      entries = [...entries, ...page.items];
+      next = page.next;
+    }
+    // The parts read before and after a change can miss a song or hold one twice.
+    if (known.hasChanged) return this.#fetch(id, known, isWhole);
+    return this.#keep(id, known, { playlist: { id, ...head, entries }, checkedAt, readAt: checkedAt });
+  }
+
+  async #keep(id: string, known: Known, stored: StoredPlaylist): Promise<Playlist> {
+    const { playlist } = stored;
+    batch(() => {
+      known.stored = stored;
+      known.state.value = { playlist, isComplete: true, problem: null };
+      this.#followHead(playlist);
+    });
     await this.#songs.writeCopy(id, stored);
+    return playlist;
+  }
+
+  /** The list of playlists is read less often than a playlist, so it takes over a new name or number of songs. */
+  #followHead({ id, title, songCount, entries }: Playlist) {
+    const count = songCount ?? entries.length;
+    const listed = this.#list.value?.find((playlist) => playlist.id === id);
+    if (!listed || (listed.title === title && (listed.songCount === null || listed.songCount === count))) return;
+    const follow = (each: PlaylistInfo) => (each === listed ? { ...each, title, songCount: count } : each);
+    this.#list.value = this.#list.value?.map(follow) ?? null;
   }
 }
 

@@ -68,6 +68,36 @@ test("opening the open list again adds no step to the way back", () => {
   assert.equal(shown(), "one");
 });
 
+test("back from a place that replaced another leads past both", () => {
+  const { lists, history, shown } = setUp("/playlist?list=one");
+  lists.start(null);
+  lists.open(playlist("two"));
+  lists.replace(playlist("three"));
+  assert.deepEqual([shown(), history.address], ["three", `${SITE}/playlist?list=three`]);
+  lists.back();
+  assert.equal(shown(), "one");
+});
+
+test("returning to the list before the open one goes back to it as it was left", () => {
+  const { lists } = setUp("/playlist?list=one");
+  lists.start(null);
+  const first = lists.view.value;
+  lists.open(playlist("two"));
+  lists.returnTo(playlist("one"));
+  assert.equal(lists.view.value, first);
+  assert.equal(lists.canGoBack.value, false);
+});
+
+test("returning to a list that does not stand before the open one opens it", () => {
+  const { lists, shown } = setUp("/playlist?list=one");
+  lists.start(null);
+  lists.open(playlist("two"));
+  lists.returnTo(playlist("three"));
+  assert.equal(shown(), "three");
+  lists.back();
+  assert.equal(shown(), "two");
+});
+
 test("opening a list after going back ends the way forward", () => {
   const { lists, shown } = setUp("/playlist?list=one");
   lists.start(null);

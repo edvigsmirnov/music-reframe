@@ -61,6 +61,14 @@ test("a kept arrangement takes in new songs and leaves out later changes of filt
   assert.deepEqual(idsOf(view.rows.value), ["c"]);
 });
 
+test("the sorting to save has all rows, also those the filter hides", () => {
+  const { view } = open(["c", "a", "b"]);
+  assert.equal(view.sortedIds(), null);
+  view.filter.value = "b";
+  view.sortBy("title");
+  assert.deepEqual(view.sortedIds(), ["a", "b", "c"]);
+});
+
 test("an album that cannot be read does not hold up the order by year", async () => {
   const album = { id: "MPREb_unknown", name: "Lost" };
   const { view, albums } = open(["a"], { album });
@@ -97,11 +105,33 @@ for (const [id, songs] of [
     view.select(0);
     view.select(2, { toggle: true });
     assert.deepEqual(
-      view.songsWith(entry(id)).map(({ videoId }) => videoId),
+      view.entriesWith(entry(id)).map(({ song }) => song.videoId),
       songs,
     );
   });
 }
+
+for (const [removed, marked] of [
+  [[1], "c"],
+  [[1, 2], "d"],
+  [[1, 2, 3], "a"],
+  [[2, 3], "b"],
+] as const) {
+  test(`with the mark on b, it stands on ${marked} once the rows ${removed} leave`, () => {
+    const ids = ["a", "b", "c", "d"];
+    const { view } = open(ids);
+    view.select(1);
+    view.leave(removed.map((index) => entry(ids[index] as string)));
+    assert.equal(view.focusedId.value, marked);
+  });
+}
+
+test("rows that leave are not selected any more, the others stay selected", () => {
+  const { view } = open(["a", "b", "c"]);
+  view.selectAll();
+  view.leave([entry("b")]);
+  assert.deepEqual([...view.selected.value], ["a", "c"]);
+});
 
 const moves: [from: number | null, offset: number, to: number][] = [
   [null, 1, 0],

@@ -59,7 +59,13 @@ export function useVisibleRows({ box, space, sizer, count, onRowHeight }: LongLi
     const last = Math.ceil((top + boxHeight.value) / rowHeight.value);
     return `${Math.max(0, first - ROWS_AROUND)} ${Math.max(0, last + ROWS_AROUND)}`;
   });
-  return { rowHeight, range };
+  /** Brings a row to the middle of the box. Call it once the height of a row is known. */
+  const scrollToRow = (index: number) => {
+    if (!box.current) return;
+    const rowTop = spaceTop.peek() + index * rowHeight.peek();
+    box.current.scrollTop = rowTop - (box.current.clientHeight - rowHeight.peek()) / 2;
+  };
+  return { rowHeight, range, scrollToRow };
 }
 
 /** The first and the one after the last place of a range. */

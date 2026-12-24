@@ -64,6 +64,22 @@ for (const [minutes, requests] of listAges) {
   });
 }
 
+test("a playlist put into an old list is not lost to a reading that does not name it yet", async () => {
+  const browser = new Browser();
+  const playlists = browser.start();
+  await playlists.openList();
+  browser.time += 10 * MINUTE_MS;
+  await playlists.addToList({ id: "PLmade", title: "Made just now", cover: null, songCount: 0 });
+  await playlists.refreshList();
+  assert.equal(playlists.list.value?.[0]?.id, "PLmade");
+});
+
+test("a new playlist does not stand for the whole list when that was never read", async () => {
+  const playlists = new Browser().start();
+  await playlists.addToList({ id: "PLmade", title: "Made just now", cover: null, songCount: 0 });
+  assert.equal(playlists.list.value, null);
+});
+
 test("a playlist opened again within a minute, also after a second start, shows its songs without a request", async () => {
   const browser = new Browser();
   const made = browser.made("Night drive");
@@ -151,6 +167,16 @@ test("two openings at the same time share one reading", async () => {
     await Promise.all([playlists.open(id), playlists.open(id)]);
   };
   assert.equal(await browser.requestsOf(openTwice), 1);
+});
+
+test("a playlist opened while an edit reads it in vain says so", async () => {
+  const browser = new Browser();
+  const playlists = browser.start();
+  const { id } = browser.made(LARGE_PLAYLIST);
+  browser.youtube.failNext("/browse", "refuse");
+  const reading = assert.rejects(playlists.readNow(id));
+  await Promise.all([reading, playlists.open(id)]);
+  assert.equal(playlists.playlist(id).value.problem, "unreachable");
 });
 
 test("the background reads only playlists that are not stored or have another number of songs", async () => {

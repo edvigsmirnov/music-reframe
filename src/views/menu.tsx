@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { useApp } from "../state/app.ts";
 import type { MenuEntry, OpenMenu } from "../state/menu.ts";
 import { Icon } from "./icon.tsx";
+import { NameField } from "./name-field.tsx";
+import { PlaylistPicker } from "./playlist-picker.tsx";
 
 const EDGE_PX = 8;
 
@@ -21,7 +23,7 @@ function MenuBox({ open }: { open: OpenMenu }) {
       `${Math.max(EDGE_PX, Math.min(place, limit - size - EDGE_PX))}px`;
     element.style.left = inside(open.x, element.offsetWidth, innerWidth);
     element.style.top = inside(open.y, element.offsetHeight, bottomLimit(element));
-    element.querySelector("button")?.focus({ focusVisible: false } as FocusOptions);
+    element.querySelector<HTMLElement>("input, button")?.focus({ focusVisible: false } as FocusOptions);
   }, [open]);
 
   return (
@@ -33,9 +35,9 @@ function MenuBox({ open }: { open: OpenMenu }) {
         onContextMenu={(event) => event.preventDefault()}
       />
       <div class="menu" role="menu" ref={box}>
-        {open.entries.map((entry, index) => (
-          <Entry key={index} entry={entry} />
-        ))}
+        {"picking" in open && <PlaylistPicker picking={open.picking} />}
+        {"naming" in open && <NameField naming={open.naming} />}
+        {"entries" in open && open.entries.map((entry, index) => <Entry key={index} entry={entry} />)}
       </div>
     </>
   );

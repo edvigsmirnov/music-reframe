@@ -32,3 +32,18 @@ test("the queue unfolds once a drag went over it, and only until the drag ends",
   row.dispatchEvent(new Event("dragstart"));
   assert.equal(dragging.unfoldsQueue.value, false);
 });
+
+test("the place of a drop is forgotten when the mouse leaves its list or the drag ends", () => {
+  const { dragging, row } = drag();
+  const inList = { side: "list", playlistId: "A", place: 2 } as const;
+  dragging.aimAt({ side: "sidebar", playlistId: "A", place: null });
+  // The next list is met before the last one is left.
+  dragging.aimAt(inList);
+  dragging.leave({ side: "sidebar", playlistId: "A" });
+  assert.deepEqual(dragging.playlistTarget.value, inList);
+  dragging.leave({ side: "list", playlistId: "A" });
+  assert.equal(dragging.playlistTarget.value, null);
+  dragging.aimAt(inList);
+  row.dispatchEvent(new Event("dragend"));
+  assert.equal(dragging.playlistTarget.value, null);
+});

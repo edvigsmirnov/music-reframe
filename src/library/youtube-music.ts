@@ -1,10 +1,20 @@
 import type { PageLink } from "../page-link.ts";
+import type { Move } from "../rules/arranging.ts";
 import type { RequestPath } from "../shared/messages.ts";
 import { readAccount } from "../youtube/account.ts";
 import { readBrowseId } from "../youtube/address.ts";
 import { namesVideos, readAlbum, withRecordings } from "../youtube/album.ts";
-import { UnreadableAnswer } from "../youtube/answer.ts";
+import { RefusedRequest, refusalIn, UnreadableAnswer } from "../youtube/answer.ts";
 import { readArtist, readReleases } from "../youtube/artist.ts";
+import {
+  addition,
+  type HeadChange,
+  headChanges,
+  move,
+  readAddedIds,
+  readNewPlaylistId,
+  removal,
+} from "../youtube/edits.ts";
 import { readLibraryPlaces, readPlaylistList } from "../youtube/library.ts";
 import {
   type PlaylistStart,
@@ -46,6 +56,7 @@ import type {
   MoreList,
   Page,
   PlaylistInfo,
+  Privacy,
   RadioStart,
   Song,
 } from "../youtube/types.ts";
@@ -211,6 +222,38 @@ export class YouTubeMusic {
     await this.#ask(isFollowed ? "/subscription/subscribe" : "/subscription/unsubscribe", { channelIds: [channelId] });
   }
 
+  /** Adds songs at the end, also those that are there already, and gives the ids of their rows. */
+  async addSongs(playlistId: string, videoIds: string[]): Promise<string[]> {
+    return readAddedIds(await this.#edit(playlistId, videoIds.map(addition)), videoIds.length);
+  }
+
+  /** Makes the moves one after the other. */
+  async moveRows(playlistId: string, moves: Move[]): Promise<void> {
+    await this.#edit(playlistId, moves.map(move));
+  }
+
+  async removeRows(playlistId: string, rows: Entry[]): Promise<void> {
+    await this.#edit(playlistId, rows.map(removal));
+  }
+
+  async changeHead(playlistId: string, change: HeadChange): Promise<void> {
+    await this.#edit(playlistId, headChanges(change));
+  }
+
+  /** Gives the id of the new playlist, which cannot be read for a second or two. */
+  async createPlaylist(title: string, privacyStatus: Privacy): Promise<string> {
+    return readNewPlaylistId(await this.#ask("/playlist/create", { title, description: "", privacyStatus }));
+  }
+
+  async deletePlaylist(playlistId: string): Promise<void> {
+    await this.#ask("/playlist/delete", { playlistId });
+  }
+
+  /** YouTube Music makes all of the changes or, when it refuses one of them, none. */
+  #edit(playlistId: string, actions: object[]): Promise<unknown> {
+    return this.#ask("/browse/edit_playlist", { playlistId, actions });
+  }
+
   /** Null when nobody is signed in. */
   async account(): Promise<Account | null> {
     return readAccount(await this.#ask("/account/account_menu", {}));
@@ -226,6 +269,9 @@ export class YouTubeMusic {
   }
 
   async #ask(path: RequestPath, body: Record<string, unknown>): Promise<unknown> {
-    return JSON.parse(await this.#link.call("request", { path, body }));
+    const answer: unknown = JSON.parse(await this.#link.call("request", { path, body }));
+    const refusal = refusalIn(answer);
+    if (refusal !== null) throw new RefusedRequest(path, refusal);
+    return answer;
   }
 }

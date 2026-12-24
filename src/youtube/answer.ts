@@ -8,6 +8,34 @@ export class UnreadableAnswer extends Error {
   }
 }
 
+/** YouTube Music answered that it does not do what was asked. */
+export class RefusedRequest extends Error {
+  /** The number of the error; 200 for a request that arrived well and was still not carried out. */
+  readonly code: number;
+
+  constructor(path: string, code: number) {
+    super(`YouTube Music refused ${path} (${code})`);
+    this.name = "RefusedRequest";
+    this.code = code;
+  }
+
+  get isSignInMissing(): boolean {
+    return this.code === 401 || this.code === 403;
+  }
+
+  /** Whether the content of the request was refused. Any other error can end by itself, and may leave a part done. */
+  get isFinal(): boolean {
+    return this.code === 200 || this.code === 400 || this.code === 404;
+  }
+}
+
+/** The number of the error an answer holds, or null for one that carries out the request. */
+export function refusalIn(answer: unknown): number | null {
+  const code = part(answer, "error", "code");
+  if (typeof code === "number") return code;
+  return part(answer, "status") === "STATUS_FAILED" ? 200 : null;
+}
+
 type Key = string | number;
 
 /** The part at the end of `path`, or undefined when a step is missing. */

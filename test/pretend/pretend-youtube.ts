@@ -40,11 +40,12 @@ import {
   relatedAnswer,
   shelvesAnswer,
 } from "./discovery-answers.ts";
-import { type DemoMusic, type DemoPlaylist, type DemoSong, makeMusic } from "./music.ts";
+import { type EditAction, editAnswer, refusalAnswer } from "./edit-answers.ts";
+import { type DemoEntry, type DemoMusic, type DemoPlaylist, type DemoSong, makeMusic } from "./music.ts";
 import { PretendPlayer } from "./pretend-player.ts";
 
-/** What happens to one request: refused with an error, or carried out while its answer never arrives. */
-export type Fault = "refuse" | "lose answer";
+/** What happens to one request: it never arrives, nobody is signed in, or it is carried out and its answer never arrives. */
+export type Fault = "refuse" | "sign out" | "lose answer";
 type RequestBody = Record<string, unknown>;
 
 export const SONGS_PER_ANSWER = 100;
@@ -86,8 +87,15 @@ export class PretendYouTube implements PageLink {
   /** The rows of the home page; a test or the demo can change them, as YouTube Music does from day to day. */
   home: DemoShelf[];
   delayMs = 0;
+  /** How many times a playlist reads as before an edit, as YouTube Music does for a second or so. */
+  staleReads = 0;
   isSignedIn = true;
   #faults: { path: RequestPath; fault: Fault }[] = [];
+  /** The playlists that still read as they were. */
+  #stale = new Map<string, { playlist: DemoPlaylist | null; reads: number }>();
+  #lastId = 0;
+  /** How many rows each playlist ever got: their ids are counted anew in each, so two playlists share them. */
+  #addedRows = new Map<string, number>();
 
   constructor(music: DemoMusic = makeMusic()) {
     this.music = music;
@@ -153,7 +161,7 @@ export class PretendYouTube implements PageLink {
     if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
     if (fault === "refuse") throw new Error(`the pretend YouTube Music refused ${path}`);
     // Text, as from the real link, so nobody holds a part of the pretend library itself.
-    const answer = JSON.stringify(this.#answer(path, body));
+    const answer = JSON.stringify(fault === "sign out" ? refusalAnswer(401) : this.#answer(path, body));
     if (fault === "lose answer") throw new Error(`no answer to "request" in time`);
     return answer;
   }
@@ -166,16 +174,111 @@ export class PretendYouTube implements PageLink {
     if (path === "/navigation/resolve_url") return this.#resolve(new URL(String(body.url)));
     if (path === "/next") return this.#next(body);
     if (path === "/player") return playerAnswer(this.#song(String(body.videoId)).album.releasedOn);
+    if (path === "/browse/edit_playlist") return this.#edit(body);
+    if (path === "/playlist/create") return this.#create(body);
+    if (path === "/playlist/delete") return this.#delete(String(body.playlistId));
     if (path in LIKES) return this.#like(path as keyof typeof LIKES, body);
     if (path === "/subscription/subscribe" || path === "/subscription/unsubscribe") return this.#follow(path, body);
     throw new Error(`the pretend YouTube Music has no answer for ${path}`);
   }
 
-  #song(id: string): DemoSong {
+  #findSong(id: string): DemoSong | undefined {
     const { songs, videos } = this.music;
-    const song = songs.find((each) => each.id === id) ?? videos.find((each) => each.id === id);
+    return songs.find((each) => each.id === id) ?? videos.find((each) => each.id === id);
+  }
+
+  #song(id: string): DemoSong {
+    const song = this.#findSong(id);
     if (!song) throw new Error(`the pretend YouTube Music has no song ${id}`);
     return song;
+  }
+
+  /** All of the changes or, when one of them is refused, none. */
+  #edit({ playlistId, actions }: RequestBody): object {
+    const playlist = this.#ownPlaylist(String(playlistId));
+    if (!playlist) return refusalAnswer(404);
+    const changed: DemoPlaylist = { ...playlist, entries: [...playlist.entries] };
+    const added: DemoEntry[] = [];
+    for (const action of actions as EditAction[]) {
+      const code = this.#change(changed, action, added);
+      if (code === 200) return { status: "STATUS_FAILED" };
+      if (code) return refusalAnswer(code);
+    }
+    this.#keepStale(playlist.id, { ...playlist });
+    Object.assign(playlist, changed);
+    return editAnswer(added);
+  }
+
+  /** The number of the error for a change that is refused. */
+  #change(playlist: DemoPlaylist, action: EditAction, added: DemoEntry[]): number | null {
+    const { entries } = playlist;
+    const place = entries.findIndex(({ id }) => id === action.setVideoId);
+    switch (action.action) {
+      case "ACTION_ADD_VIDEO": {
+        const song = this.#findSong(action.addedVideoId ?? "");
+        if (!song) return 400;
+        if (entries.some((entry) => entry.song === song) && action.dedupeOption !== "DEDUPE_OPTION_SKIP") return 200;
+        const count = (this.#addedRows.get(playlist.id) ?? 0) + 1;
+        this.#addedRows.set(playlist.id, count);
+        const entry = { id: `ADDED${count}`, song };
+        entries.push(entry);
+        added.push(entry);
+        return null;
+      }
+      case "ACTION_REMOVE_VIDEO":
+        if (place < 0) return 400;
+        entries.splice(place, 1);
+        return null;
+      case "ACTION_MOVE_VIDEO_BEFORE": {
+        const follower = action.movedSetVideoIdSuccessor;
+        if (place < 0 || (follower && !entries.some(({ id }) => id === follower))) return 400;
+        const [moved] = entries.splice(place, 1) as [DemoEntry];
+        entries.splice(follower ? entries.findIndex(({ id }) => id === follower) : entries.length, 0, moved);
+        return null;
+      }
+      case "ACTION_SET_PLAYLIST_NAME":
+        playlist.title = action.playlistName ?? "";
+        return null;
+      case "ACTION_SET_PLAYLIST_PRIVACY":
+        playlist.privacy = action.playlistPrivacy ?? "PRIVATE";
+        return null;
+      default:
+        return 400;
+    }
+  }
+
+  #create({ title, privacyStatus }: RequestBody): object {
+    if (!this.isSignedIn) return refusalAnswer(401);
+    const id = `PLnew${++this.#lastId}`;
+    const privacy = privacyStatus as DemoPlaylist["privacy"];
+    // The playlist liked music stays first, as in the library of YouTube Music.
+    this.music.playlists.splice(1, 0, { id, title: String(title), owner: null, privacy, entries: [] });
+    this.#keepStale(id, null);
+    return { playlistId: id };
+  }
+
+  #delete(id: string): object {
+    const playlist = this.#ownPlaylist(id);
+    if (!playlist) return refusalAnswer(404);
+    this.music.playlists.splice(this.music.playlists.indexOf(playlist), 1);
+    return {};
+  }
+
+  #ownPlaylist(id: string): DemoPlaylist | undefined {
+    if (!this.isSignedIn) return undefined;
+    return this.music.playlists.find((playlist) => playlist.id === id && playlist.owner === null);
+  }
+
+  #keepStale(id: string, playlist: DemoPlaylist | null) {
+    if (this.staleReads && !this.#stale.has(id)) this.#stale.set(id, { playlist, reads: this.staleReads });
+  }
+
+  /** The playlist as it was before an edit while that still shows, null for one that was just made. */
+  #takeStale(id: string): DemoPlaylist | null | undefined {
+    const stale = this.#stale.get(id);
+    if (!stale) return undefined;
+    if (--stale.reads === 0) this.#stale.delete(id);
+    return stale.playlist;
   }
 
   /** A liked song stands first in Liked Music; without the like it is gone from there. */
@@ -338,7 +441,11 @@ export class PretendYouTube implements PageLink {
       return playlistListAnswer(playlists, this.#nextPlaylists(PLAYLISTS_PER_ANSWER));
     }
     if (typeof browseId === "string" && browseId.startsWith("VL")) {
-      const playlist = this.#playlist(browseId.slice("VL".length));
+      const id = browseId.slice("VL".length);
+      const stale = this.#takeStale(id);
+      // A playlist that is gone, or was made a moment ago, reads as a page without contents.
+      if (stale === null || !this.#hasPlaylist(id)) return {};
+      const playlist = stale ?? this.#playlist(id);
       const answer = playlistAnswer(playlist, SONGS_PER_ANSWER, this.#nextSongs(playlist.id, SONGS_PER_ANSWER));
       return this.music.albums.some(({ id }) => playlist.id === ALL_SONGS + id) ? withoutHead(answer) : answer;
     }
@@ -450,6 +557,10 @@ export class PretendYouTube implements PageLink {
 
   #nextSongs(playlistId: string, end: number): string | null {
     return end < this.#playlist(playlistId).entries.length ? `${playlistId} ${end}` : null;
+  }
+
+  #hasPlaylist(id: string): boolean {
+    return id.startsWith(ALL_SONGS) || this.music.playlists.some((playlist) => playlist.id === id);
   }
 
   #playlist(id: string): DemoPlaylist {

@@ -1,4 +1,4 @@
-import { useSignal } from "@preact/signals";
+import { useComputed, useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { matches } from "../rules/matching.ts";
 import { isSamePlace, type MusicPlace, type Place } from "../rules/places.ts";
@@ -10,6 +10,7 @@ import { Cut, IconButton } from "./common.tsx";
 import { Icon } from "./icon.tsx";
 import { useMenus } from "./menus.ts";
 import { Resizer } from "./resizer.tsx";
+import { useSongDrop } from "./song-drop.ts";
 import { VideoTile } from "./video-tile.tsx";
 
 export function Sidebar() {
@@ -73,8 +74,14 @@ const PlayingSign = () => (
 );
 
 function PlaylistList() {
-  const { settings, menu, orderedPlaylists, playlists } = useApp();
+  const { settings, menu, orderedPlaylists, playlists, createPlaylist } = useApp();
   const typed = useSignal("");
+  const newPlaylist = {
+    heading: texts.newPlaylistName,
+    value: "",
+    confirmLabel: texts.createPlaylist,
+    confirm: createPlaylist,
+  };
   const chooseOrder = (event: MouseEvent) =>
     menu.open(event, [
       { heading: texts.playlistOrderHeading },
@@ -100,6 +107,7 @@ function PlaylistList() {
           }}
         />
         <IconButton icon="order" label={texts.playlistOrder} onClick={chooseOrder} />
+        <IconButton icon="plus" label={texts.newPlaylist} onClick={(event) => menu.askName(newPlaylist, event)} />
       </div>
       <div class="playlists">
         {found?.map((playlist) => (
@@ -121,23 +129,39 @@ function PlaylistList() {
 }
 
 function PlaylistRow({ playlist: { id, title, songCount } }: { playlist: PlaylistInfo }) {
-  const { lists, right, player, openList, playPlace } = useApp();
+  const { lists, right, player, openList, playPlace, dragging, editing } = useApp();
   const { openPlaceMenu } = useMenus();
+  const isTarget = useComputed(() => {
+    const target = dragging.playlistTarget.value;
+    return target?.side === "sidebar" && target.playlistId === id;
+  }).value;
+  // While songs are dragged, a tick shows where they all are already.
+  const hasAllDragged = useComputed(() => {
+    const dragged = dragging.songs.value;
+    return dragged !== null && editing.hasAll(id, dragged.songs);
+  }).value;
   const place: MusicPlace = { kind: "playlist", id };
   const isOpen = lists.isOpen(place);
   const playingPlace = player.queue.value?.source?.place;
   const isPlaying = Boolean(playingPlace && isSamePlace(playingPlace, place));
+  const isOnRight = right.isOpen({ kind: "playlist", id });
   return (
     <button
       type="button"
-      class={`playlist ${isOpen ? "open" : ""} ${right.isOpen({ kind: "playlist", id }) ? "on-right" : ""}`}
+      class={`playlist ${isOpen ? "open" : ""} ${isOnRight ? "on-right" : ""} ${isTarget ? "drop" : ""}`}
       aria-current={isOpen}
+      {...useSongDrop("sidebar", id, editing.isEditable(id))}
       onClick={() => openList(place)}
       onDblClick={() => playPlace(place)}
       onContextMenu={(event) => openPlaceMenu(event, place, title)}
     >
       <Cut text={title} kind="title" />
       {isPlaying && <PlayingSign />}
+      {hasAllDragged && (
+        <span class="has-dragged" role="img" title={texts.hasAllDragged} aria-label={texts.hasAllDragged}>
+          <Icon name="check" />
+        </span>
+      )}
       <Count id={id} listed={songCount} />
     </button>
   );

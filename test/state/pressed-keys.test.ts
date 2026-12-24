@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { createApp } from "../../src/state/app.ts";
 import { pressKey } from "../../src/state/keys.ts";
 import { openSettings } from "../../src/state/settings.ts";
@@ -10,7 +10,8 @@ import { PretendYouTube } from "../pretend/pretend-youtube.ts";
 
 /** Stand-ins for the elements of a page, which Node has not. */
 class PretendElement {
-  closest = () => null;
+  closest: (selector: string) => PretendElement | null = () => null;
+  dataset = {};
 }
 class PretendCheckbox extends PretendElement {
   type = "checkbox";
@@ -31,7 +32,7 @@ async function playing({ isSignedIn = true, isVideo = false } = {}) {
   const address = "https://music.youtube.com/";
   const history = { address, state: null, push: nothing, replace: nothing, back: nothing, forward: nothing };
   const settings = await openSettings(store);
-  const surroundings = { placeVideo: nothing, showNormalPage: nothing };
+  const surroundings = { placeVideo: nothing, saveFile: nothing, showNormalPage: nothing };
   const app = await createApp({ link: youtube, store, settings, history, ...surroundings });
   const { songs, videos } = youtube.music;
   const plain = (isVideo ? videos : songs).filter(({ like, isAvailable }) => like === "INDIFFERENT" && isAvailable);
@@ -48,7 +49,7 @@ async function playing({ isSignedIn = true, isVideo = false } = {}) {
     return isTaken;
   };
   const likesAsked = () => youtube.requests.filter(({ path }) => path.startsWith("/like/")).map(({ path }) => path);
-  return { app, press, likesAsked };
+  return { youtube, app, press, likesAsked };
 }
 
 test("L gives the playing song a like once, however long it is held", async () => {
@@ -99,4 +100,43 @@ test("Space pauses the music, but is left to a checkbox that has the focus", asy
   assert.deepEqual([isTaken, app.player.state.value.isPlaying], [false, true]);
   assert.equal(press(" "), true);
   assert.equal(app.player.state.value.isPlaying, false);
+});
+
+/** An own playlist of five songs, a to e, in the middle; b and c are selected, and the mark is on c. */
+async function selecting(t: TestContext) {
+  // A message on screen would keep the test process running until it closes.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { youtube, app, press } = await playing();
+  const entries = youtube.music.songs.slice(0, 5).map((song, index) => ({ id: "abcde"[index] ?? "", song }));
+  youtube.music.playlists.splice(1, 0, { id: "PLmine", title: "Mine", owner: null, privacy: "PRIVATE", entries });
+  app.openList({ kind: "playlist", id: "PLmine" });
+  await youtube.settled();
+  const view = app.lists.songView.value;
+  assert.ok(view, "the playlist is open");
+  view.select(1);
+  view.select(2, { extend: true });
+  const state = () => ({
+    rows: view.rows.value.map(({ entry }) => entry.entryId).join(""),
+    mark: view.focusedId.value,
+    selected: [...view.selected.value].join(""),
+  });
+  const ended = () => Promise.all(app.edits.all.value.map((edit) => app.edits.finished(edit)));
+  return { press, state, ended };
+}
+
+test("Delete removes the selected songs, and the mark moves on to the row after them", async (t) => {
+  const { press, state, ended } = await selecting(t);
+  assert.deepEqual(state(), { rows: "abcde", mark: "c", selected: "bc" });
+  assert.equal(press("Delete"), true);
+  assert.deepEqual(state(), { rows: "ade", mark: "d", selected: "" });
+  await ended();
+  assert.equal(state().rows, "ade");
+});
+
+test("Delete on a row of the right column leaves the songs selected in the list alone", async (t) => {
+  const { press, state } = await selecting(t);
+  const row = new PretendElement();
+  row.closest = (selector) => (selector === "[data-rows]" ? row : null);
+  assert.equal(press("Delete", {}, row), false);
+  assert.deepEqual(state(), { rows: "abcde", mark: "c", selected: "bc" });
 });

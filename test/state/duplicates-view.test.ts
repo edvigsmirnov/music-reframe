@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Albums } from "../../src/library/albums.ts";
+import { Playlists } from "../../src/library/playlists.ts";
+import { YouTubeMusic } from "../../src/library/youtube-music.ts";
+import { ACROSS_ALL, INSIDE_EACH } from "../../src/rules/places.ts";
+import { DuplicatesView } from "../../src/state/duplicates-view.ts";
+import { MemoryStore } from "../memory-store.ts";
+import type { DemoSong } from "../pretend/music.ts";
+import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Two own playlists and one of somebody else. A song stands on a single and on an album: A has both, the single first,
+ * and one other song twice; B and the playlist of the other person have the album version.
+ */
+async function setUp(id: string, isLost: (browseId: unknown) => boolean = () => false) {
+  const youtube = new PretendYouTube();
+  const { music } = youtube;
+  const album = music.albums.find(({ type, songs }) => type === "Album" && songs.length > 5);
+  const single = music.albums.find(({ type }) => type === "Single");
+  const [onAlbum, other] = album?.songs ?? [];
+  const [onSingle] = single?.songs ?? [];
+  assert.ok(onAlbum && other && onSingle, "the made-up music has an album and a single");
+  Object.assign(onAlbum, { title: "Creep", isAvailable: true });
+  Object.assign(onSingle, { title: "Creep", isAvailable: true, artists: onAlbum.artists });
+  Object.assign(other, { title: "Lucky", isAvailable: true });
+  const make = (playlistId: string, owner: string | null, songs: DemoSong[]) => ({
+    ...{ id: playlistId, title: `List ${playlistId}`, owner, privacy: "PRIVATE" as const },
+    entries: songs.map((song, index) => ({ id: `${playlistId}-${index + 1}`, song })),
+  });
+  music.playlists = [
+    make("A", null, [onSingle, other, onAlbum, other]),
+    make("B", null, [onAlbum]),
+    make("C", "Anna", [onAlbum, onAlbum]),
+  ];
+  const api = new YouTubeMusic(youtube);
+  const store = new MemoryStore();
+  let nowMs = HOUR_MS;
+  const pass = (ms: number) => {
+    nowMs += ms;
+  };
+  const playlists = new Playlists(api, store, "account", () => nowMs);
+  const albums = new Albums(api, store, "account");
+  const view = new DuplicatesView({ kind: "duplicates", id }, { playlists, albums });
+  const { call } = youtube;
+  youtube.call = async (name, sent) => {
+    const { body } = (sent ?? {}) as { body?: { browseId?: unknown } };
+    return isLost(body?.browseId) ? lostConnection() : call(name, sent);
+  };
+  await view.open();
+  const compare = async () => {
+    view.needAlbums();
+    await youtube.settled();
+  };
+  const groups = () => view.groups.value.map(({ copies }) => copies.value.map(({ entry }) => entry.entryId));
+  const ticked = () => view.tickedRows.value.flatMap(({ entries }) => entries.map(({ entryId }) => entryId));
+  return { view, playlists, youtube, compare, groups, ticked, pass };
+}
+
+test("in one playlist, all copies but the suggested ones are ticked", async () => {
+  const { compare, groups, ticked } = await setUp("A");
+  await compare();
+  assert.deepEqual(groups(), [
+    ["A-3", "A-1"],
+    ["A-2", "A-4"],
+  ]);
+  assert.deepEqual(ticked(), ["A-1", "A-4"]);
+});
+
+test("different versions have no tick until their releases are known", async () => {
+  const { view, ticked } = await setUp("A");
+  assert.deepEqual(
+    view.groups.value.map(({ isCompared }) => isCompared.value),
+    [false, true],
+  );
+  assert.deepEqual(ticked(), ["A-4"]);
+});
+
+test("across playlists, the own ones are compared and nothing is ticked", async () => {
+  const { compare, groups, ticked } = await setUp(ACROSS_ALL);
+  await compare();
+  assert.deepEqual(groups(), [
+    ["A-3", "B-1", "A-1"],
+    ["A-2", "A-4"],
+  ]);
+  assert.deepEqual(ticked(), []);
+});
+
+test("inside each playlist, a song in two playlists is no duplicate", async () => {
+  const { compare, groups } = await setUp(INSIDE_EACH);
+  await compare();
+  assert.deepEqual(groups(), [
+    ["A-3", "A-1"],
+    ["A-2", "A-4"],
+  ]);
+});
+
+test("a tick the user changed stays when the playlist is read again", async () => {
+  const { view, playlists, compare, ticked } = await setUp("A");
+  await compare();
+  const [versions] = view.groups.value;
+  const [suggested] = versions?.copies.value ?? [];
+  assert.ok(versions && suggested, "the versions form the first group");
+  versions.toggle(suggested);
+  await playlists.read("A");
+  assert.deepEqual(new Set(ticked()), new Set(["A-3", "A-1", "A-4"]));
+});
+
+const lostConnection = () => Promise.reject(new Error("no connection"));
+
+test("nothing is ticked before the playlist is read once more, nor when that fails", async () => {
+  const { view, playlists, youtube, compare, ticked, pass } = await setUp("A");
+  await compare();
+  const { call } = youtube;
+  const answer = Promise.withResolvers<void>();
+  youtube.call = async (name, sent) => {
+    await answer.promise;
+    return call(name, sent);
+  };
+  pass(HOUR_MS);
+  const reading = view.open();
+  assert.deepEqual([ticked(), view.checking.value], [[], { done: 0, total: 1 }]);
+  answer.resolve();
+  await reading;
+  assert.deepEqual(ticked(), ["A-1", "A-4"]);
+  youtube.call = lostConnection;
+  pass(HOUR_MS);
+  await view.open();
+  assert.equal(playlists.playlist("A").value.problem, "unreachable");
+  assert.deepEqual([ticked(), view.checking.value], [[], { done: 0, total: 1 }]);
+});
+
+test("copies in a playlist that had none before can be ticked once it is read", async () => {
+  const { view, playlists, youtube, compare } = await setUp(ACROSS_ALL);
+  await compare();
+  const { songs } = youtube.music;
+  const added = songs.find(({ title }) => !["Creep", "Lucky"].includes(title));
+  assert.ok(added, "there is another song");
+  for (const { id, entries } of youtube.music.playlists) entries.push({ id: `${id}-added`, song: added });
+  await Promise.all([playlists.read("A"), playlists.read("B")]);
+  await view.checkCopies();
+  const canTick = view.groups.value.map((group) => group.canTick.value);
+  assert.deepEqual(canTick, [true, true, true]);
+});
+
+test("a lost connection ends the reading, and the unread playlists count as failed", async () => {
+  const { view, youtube } = await setUp(INSIDE_EACH, (sent) => sent === "VLB" || sent === "VLC");
+  await youtube.settled();
+  assert.deepEqual([view.reading.value, view.isChecking.value], [{ done: 1, failed: 2, total: 3 }, false]);
+});
+
+test("a playlist that cannot be read counts as failed", async () => {
+  const { view, youtube } = await setUp("missing");
+  await youtube.settled();
+  assert.deepEqual(view.reading.value, { done: 0, failed: 1, total: 1 });
+});

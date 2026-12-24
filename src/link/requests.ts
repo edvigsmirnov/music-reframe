@@ -11,10 +11,16 @@ const takenFromPage = new Set<string>();
 
 const networkManager = () => document.querySelector<AppElement>("ytmusic-app")?.networkManager;
 
-/** Sends a request the way the page does, so it carries the sign-in and the language. */
+/**
+ * Sends a request the way the page does, so it carries the sign-in and the language. When YouTube Music answers with an
+ * error, the page throws that answer; here it is an answer like any other.
+ */
 async function send(path: RequestPath, body: object): Promise<unknown> {
   const manager = await whenReady(networkManager);
-  return manager.fetch(path, body);
+  return manager.fetch(path, body).catch((thrown: unknown) => {
+    if (typeof (thrown as { error?: { code?: unknown } } | null)?.error?.code === "number") return thrown;
+    throw thrown;
+  });
 }
 
 /** The answer the page brought along for its own start, given once, so a later request gets a fresh one. */

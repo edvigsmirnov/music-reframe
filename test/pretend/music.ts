@@ -27,7 +27,7 @@ export type DemoPlaylist = {
   title: string;
   /** Null for the playlists of the account itself. */
   owner: string | null;
-  privacy: "PRIVATE" | "PUBLIC";
+  privacy: "PRIVATE" | "UNLISTED" | "PUBLIC";
   entries: DemoEntry[];
 };
 export type DemoMusic = {

@@ -80,7 +80,7 @@ test("the message after Clear brings the songs back", async () => {
   await player.playFrom(songs.slice(0, 3), 0, { title: "Album", place: null });
   await actions.clear();
   assert.deepEqual([queued(), messages.current.value?.text], [[0], texts.clearedQueue(2)]);
-  messages.current.value?.button?.run();
+  messages.current.value?.buttons[0]?.run();
   assert.deepEqual(queued(), [0, 1, 2]);
 });
 

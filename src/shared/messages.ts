@@ -6,6 +6,7 @@ export const PORT_MESSAGE = "music-reframe-port";
 export const REQUEST_PATHS = [
   "/account/account_menu",
   "/browse",
+  "/browse/edit_playlist",
   "/like/dislike",
   "/like/like",
   "/like/removelike",
@@ -14,6 +15,8 @@ export const REQUEST_PATHS = [
   "/navigation/resolve_url",
   "/next",
   "/player",
+  "/playlist/create",
+  "/playlist/delete",
   "/search",
   "/subscription/subscribe",
   "/subscription/unsubscribe",
@@ -22,7 +25,7 @@ export type RequestPath = (typeof REQUEST_PATHS)[number];
 
 /** The calls: what our side sends and what comes back. */
 export type Calls = {
-  /** The answer of YouTube Music as text; our side parses it. */
+  /** The answer of YouTube Music as text, also when it is an error; our side parses it. */
   request: { send: { path: RequestPath; body: Record<string, unknown> }; answer: string };
   /** A key that names the signed-in account and never changes, or null when nobody is signed in. */
   accountKey: { send: null; answer: string | null };

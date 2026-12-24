@@ -7,12 +7,13 @@ import type { ListView } from "../../state/list-view.ts";
 import { toggled } from "../../state/settings.ts";
 import { texts } from "../../texts/en.ts";
 import { Choices, IconButton } from "../common.tsx";
+import { DuplicatesButton } from "../duplicates-button.tsx";
 import { Icon } from "../icon.tsx";
 import { ArtistLinks, namesOf } from "../links.tsx";
 import { useMenus } from "../menus.ts";
 
-/** Lists that share a row size: all lists of songs, the albums and artists of the library, and each page. */
-export type RowSizeGroup = "songs" | "library" | PageName;
+/** Lists that share a row size: all lists of songs, the albums and artists of the library, each page, and duplicates. */
+export type RowSizeGroup = "songs" | "library" | PageName | "duplicates";
 
 type HeadProps = { title: string; facts: ComponentChildren; children: ComponentChildren };
 
@@ -73,7 +74,7 @@ export function ListHead({ view }: { view: ListView }) {
   const { playView, shuffleView } = useApp();
   const { openPlaceMenu, openLibraryMenu } = useMenus();
   const { place, list, content, filter } = view;
-  const { playlist } = content.value;
+  const { playlist, isComplete } = content.value;
   const title = place.kind === "library" ? texts.library : (playlist?.title ?? "");
   const readAgain = () => list.read();
   const openMenu = (event: MouseEvent) =>
@@ -89,12 +90,32 @@ export function ListHead({ view }: { view: ListView }) {
           <button type="button" class="pill" disabled={!playlist.entries.length} onClick={() => shuffleView(view)}>
             {texts.shuffle}
           </button>
+          {isComplete &&
+            (view.sort.value ? <SaveSortingButton view={view} /> : <DuplicatesButton playlist={playlist} />)}
           <FilterField filter={filter} />
           <RowSizeButton group="songs" />
           <IconButton icon="more" label={texts.menuOf(place.kind)} onClick={openMenu} />
         </>
       )}
     </Head>
+  );
+}
+
+/** Gives an own playlist the order it is sorted in; nothing while the years for a sorting by year are still read. */
+function SaveSortingButton({ view }: { view: ListView }) {
+  const { editing, editableView } = useApp();
+  const sort = view.sort.value;
+  if (!sort || view.yearProgress.value || editableView.value !== view) return null;
+  const save = async () => {
+    const order = view.sortedIds();
+    const isSaved = order && (await editing.saveSorting(view.place.id, order, sort));
+    // Only now, so the rows stay where they are all the time.
+    if (isSaved && view.sort.value === sort) view.sort.value = null;
+  };
+  return (
+    <button type="button" class="pill on" title={texts.saveSortingHint} onClick={save}>
+      {texts.saveSorting}
+    </button>
   );
 }
 

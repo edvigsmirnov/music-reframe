@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, hasPublicName, type Place, placeOf, searchOf } from "../../src/rules/places.ts";
+import {
+  ACROSS_ALL,
+  addressOf,
+  hasPublicName,
+  INSIDE_EACH,
+  type Place,
+  placeOf,
+  searchOf,
+} from "../../src/rules/places.ts";
 
 const SITE = "https://music.youtube.com";
 const addresses: [address: string, place: Place | null][] = [
@@ -31,6 +39,9 @@ const places: Place[] = [
   { kind: "library", id: "followed" },
   { kind: "library", id: "history" },
   { kind: "page", id: "releases" },
+  { kind: "duplicates", id: "PL a&b" },
+  { kind: "duplicates", id: INSIDE_EACH },
+  { kind: "duplicates", id: ACROSS_ALL },
 ];
 for (const place of places) {
   test(`the address made for the ${place.kind} ${place.id} leads back to it`, () => {

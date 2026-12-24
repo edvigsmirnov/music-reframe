@@ -15,8 +15,12 @@ export type SongPlace = MusicPlace | { kind: "library"; id: SongSection };
 /** Pages of the middle that belong to no list. */
 export type PageName = "recommended" | "releases";
 export type PagePlace = { kind: "page"; id: PageName };
+/** The songs that stand more than once: in the playlist of this id, inside each own playlist, or across all of them. */
+export type DuplicatesPlace = { kind: "duplicates"; id: string };
+export const INSIDE_EACH = "inside";
+export const ACROSS_ALL = "across";
 /** What the middle of the interface can show. */
-export type Place = SongPlace | { kind: "library"; id: GroupSection } | PagePlace;
+export type Place = SongPlace | { kind: "library"; id: GroupSection } | PagePlace | DuplicatesPlace;
 
 /** The pages of YouTube Music for the library: the address, and the name its page opens it by. */
 export const LIBRARY_PAGES: Record<LibrarySection, { path: string; browseId: string }> = {
@@ -35,7 +39,14 @@ const PAGES: Record<PageName, { path: string; browseId: string }> = {
 export const LIBRARY_SECTIONS = Object.keys(LIBRARY_PAGES) as LibrarySection[];
 
 export const listsSongs = (place: Place): place is SongPlace =>
-  place.kind === "library" ? place.id === "songs" || place.id === "history" : place.kind !== "page";
+  place.kind === "library"
+    ? place.id === "songs" || place.id === "history"
+    : place.kind !== "page" && place.kind !== "duplicates";
+
+/** YouTube Music has no page for duplicates, so they are a part of the page of their playlist or of the library. */
+const DUPLICATES_PART = "#duplicates";
+const DUPLICATES_ACROSS_PART = "#duplicates-across";
+const LIBRARY_START = { path: "/library", browseId: "FEmusic_library_landing" };
 
 /** How each kind stands in the addresses of YouTube Music. A playlist and an artist have two forms. */
 const FORMS: [kind: MusicKind, path: RegExp][] = [
@@ -46,9 +57,14 @@ const FORMS: [kind: MusicKind, path: RegExp][] = [
 
 /** The place an address of YouTube Music leads to, or null for a page we have no list for. */
 export function placeOf(address: string): Place | null {
-  const { pathname, searchParams } = new URL(address);
+  const { pathname, searchParams, hash } = new URL(address);
   const list = pathname === "/playlist" && searchParams.get("list");
-  return list ? { kind: "playlist", id: list } : placeOfPath(pathname);
+  if (list) return { kind: hash === DUPLICATES_PART ? "duplicates" : "playlist", id: list };
+  if (pathname === LIBRARY_START.path) {
+    if (hash === DUPLICATES_PART) return { kind: "duplicates", id: INSIDE_EACH };
+    if (hash === DUPLICATES_ACROSS_PART) return { kind: "duplicates", id: ACROSS_ALL };
+  }
+  return placeOfPath(pathname);
 }
 
 function placeOfPath(pathname: string): Place | null {
@@ -76,10 +92,18 @@ export function hasPublicName(address: string): boolean {
   return pathname.startsWith("/@");
 }
 
-/** YouTube Music's own address, so a reload, a bookmark and the normal page open the same place. */
+/**
+ * YouTube Music's own address, so a reload, a bookmark and the normal page open the same place. Its page drops the part
+ * for duplicates while it loads, so a reload there opens the playlist.
+ */
 export function addressOf(place: Place): string {
   if (place.kind === "library") return LIBRARY_PAGES[place.id].path;
   if (place.kind === "page") return PAGES[place.id].path;
+  if (place.kind === "duplicates") {
+    if (place.id === INSIDE_EACH) return LIBRARY_START.path + DUPLICATES_PART;
+    if (place.id === ACROSS_ALL) return LIBRARY_START.path + DUPLICATES_ACROSS_PART;
+    return addressOf({ kind: "playlist", id: place.id }) + DUPLICATES_PART;
+  }
   const name = encodeURIComponent(place.id);
   return { playlist: `/playlist?list=${name}`, album: `/browse/${name}`, artist: `/channel/${name}` }[place.kind];
 }
@@ -88,7 +112,8 @@ export function addressOf(place: Place): string {
 export function browseIdOf(place: Place): string {
   if (place.kind === "library") return LIBRARY_PAGES[place.id].browseId;
   if (place.kind === "page") return PAGES[place.id].browseId;
-  return place.kind === "playlist" ? `VL${place.id}` : place.id;
+  if (place.id === INSIDE_EACH || place.id === ACROSS_ALL) return LIBRARY_START.browseId;
+  return place.kind === "playlist" || place.kind === "duplicates" ? `VL${place.id}` : place.id;
 }
 
 /** The words an address of YouTube Music's search asks for, or null for any other address. */

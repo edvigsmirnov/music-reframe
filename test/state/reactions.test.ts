@@ -43,7 +43,10 @@ async function setUp() {
   const messages = new Messages();
   return {
     youtube,
-    reactions: new Reactions({ likes, follows, newReleases, messages }),
+    reactions: new Reactions({
+      ...{ likes, follows, newReleases, messages },
+      likeByEdit: () => assert.fail("no edit is under way here"),
+    }),
     newReleases,
     messages,
     artist,
@@ -68,7 +71,7 @@ test("a dislike takes the place of a like, and Undo brings the like back", async
   await reactions.toggleLike(song, "like");
   await reactions.toggleLike(song, "dislike");
   assert.deepEqual([reactions.likeOf(song), likeInMusic()], ["dislike", "DISLIKE"]);
-  messages.current.value?.button?.run();
+  messages.current.value?.buttons[0]?.run();
   await youtube.settled();
   assert.deepEqual([reactions.likeOf(song), likeInMusic()], ["like", "LIKE"]);
 });
@@ -97,7 +100,7 @@ test("following an artist brings the new releases of that artist", async () => {
 test("Undo stops following the artist again", async () => {
   const { youtube, reactions, messages, artist } = await setUp();
   await reactions.toggleFollowed(artist.id, artist.name);
-  messages.current.value?.button?.run();
+  messages.current.value?.buttons[0]?.run();
   await youtube.settled();
   assert.equal(reactions.isFollowed(artist.id), false);
   assert.equal(messages.current.value?.text, texts.noLongerFollowing(artist.name));

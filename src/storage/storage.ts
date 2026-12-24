@@ -2,6 +2,7 @@
 export type RecordStore = {
   get(keys: string[]): Promise<Record<string, unknown>>;
   set(records: Record<string, unknown>): Promise<void>;
+  remove(keys: string[]): Promise<void>;
 };
 
 type Versioned<Value> = { version: number; value: Value };

@@ -10,6 +10,7 @@ import { Icon } from "../icon.tsx";
 import { AlbumLink, ArtistLinks, CutLinks, isOnControl, namesOf } from "../links.tsx";
 import { useMenus } from "../menus.ts";
 import { HeartButton } from "../reaction-buttons.tsx";
+import { dropMark, useSongDrop } from "../song-drop.ts";
 import { readRange, useVisibleRows } from "../visible-rows.ts";
 
 /** Years are asked for once scrolling rests, not for every row that flies by. */
@@ -17,8 +18,16 @@ const YEARS_WAIT_MS = 150;
 
 /** The songs of a list. Only the rows in view are built. */
 export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
-  const { albums, playView } = useApp();
-  const { openSongMenu } = useMenus();
+  const { albums, playView, edits, editableView, dragging } = useApp();
+  const openRowMenu = useRowMenu(view);
+  const saving = useComputed(() => edits.savingRows(view.place.id)).value;
+  // A place between rows means nothing while the rows stand in another order or some of them are hidden.
+  const hasOwnOrder = !view.sort.value && !view.filter.value.trim();
+  const songDrop = useSongDrop("list", view.place.id, editableView.value === view && hasOwnOrder);
+  const dropPlace = useComputed(() => {
+    const target = dragging.playlistTarget.value;
+    return target?.side === "list" ? target.place : null;
+  }).value;
   const box = useRef<HTMLDivElement>(null);
   const space = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
@@ -82,9 +91,9 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
       onContextMenu={(event) => {
         // Read at once: the event names no row any more when the menu is used.
         const index = indexAt(event);
-        const song = view.rows.value[index]?.entry.song;
-        if (song) openSongMenu(event, song, () => playView(view, index));
+        if (index >= 0) openRowMenu(event, index);
       }}
+      {...songDrop}
     >
       <div class="rows-space" ref={space} style={{ height: `${view.rows.value.length * rowHeight.value}px` }}>
         <div class="row-sizer" ref={sizer} />
@@ -96,6 +105,8 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
             top={(begin + offset) * rowHeight.value}
             view={view}
             isLarge={isLarge}
+            isSaving={saving.has(row.entry.entryId)}
+            mark={dropMark(dropPlace, begin + offset)}
           />
         ))}
       </div>
@@ -103,10 +114,36 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
   );
 }
 
-type RowProps = { row: NumberedEntry; index: number; top: number; view: ListView; isLarge: boolean };
+/** Opens the menu of a row: for all selected songs when it is one of them, else for its own. */
+function useRowMenu(view: ListView) {
+  const { playView, ownRowsOf } = useApp();
+  const { openSongMenu, openSongsMenu } = useMenus();
+  return (event: MouseEvent, index: number) => {
+    const entry = view.rows.value[index]?.entry;
+    if (!entry) return;
+    const entries = view.entriesWith(entry);
+    const own = ownRowsOf(view, entries);
+    if (entries.length === 1) return openSongMenu(event, entry.song, () => playView(view, index), { own });
+    const songs = entries.map(({ song }) => song);
+    openSongsMenu(event, songs, own);
+  };
+}
 
-function Row({ row, index, top, view, isLarge }: RowProps) {
-  const { player, playView, queueActions, dragging } = useApp();
+type RowProps = {
+  row: NumberedEntry;
+  index: number;
+  top: number;
+  view: ListView;
+  isLarge: boolean;
+  /** Whether a change of this row still waits for YouTube Music. */
+  isSaving: boolean;
+  /** The class that draws the line where a drop goes. */
+  mark: string;
+};
+
+function Row({ row, index, top, view, isLarge, isSaving, mark }: RowProps) {
+  const { player, playView, queueActions, dragging, menu, isSignedIn, ownRowsOf } = useApp();
+  const openRowMenu = useRowMenu(view);
   const { entryId, song } = row.entry;
   const isSelected = useComputed(() => view.selected.value.has(entryId)).value;
   const isFocused = useComputed(() => view.focusedId.value === entryId).value;
@@ -116,7 +153,14 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
     isSelected && "selected",
     isFocused && "focused",
     !song.isAvailable && "not-available",
+    isSaving && "saving",
+    mark,
   ];
+  const startDrag = (event: DragEvent) => {
+    const entries = view.entriesWith(row.entry);
+    const from = ownRowsOf(view, entries);
+    dragging.start(event, { songs: entries.map((entry) => entry.song), queuePlace: null, from });
+  };
   const artist = (
     <CutLinks title={namesOf(song.artists)} kind="artist">
       <ArtistLinks artists={song.artists} />
@@ -132,7 +176,7 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
       data-index={index}
       title={song.isAvailable ? undefined : texts.notAvailable}
       draggable
-      onDragStart={(event) => dragging.start(event, { songs: view.songsWith(row.entry), queuePlace: null })}
+      onDragStart={startDrag}
       style={{ top: `${top}px` }}
     >
       <span class="number">
@@ -164,6 +208,14 @@ function Row({ row, index, top, view, isLarge }: RowProps) {
         {song.isAvailable && (
           <span class="row-actions">
             <IconButton icon="playNext" label={texts.playNext} onClick={() => queueActions.add([song], "next")} />
+            {isSignedIn && (
+              <IconButton
+                icon="addTo"
+                label={texts.addToPlaylist}
+                onClick={(event) => menu.pickPlaylist([song], { event })}
+              />
+            )}
+            <IconButton icon="more" label={texts.more} onClick={(event) => openRowMenu(event, index)} />
           </span>
         )}
       </span>

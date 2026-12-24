@@ -1,7 +1,10 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 
-/** What the right column can show above the queue. The id of a search is what was typed, that of a song its video id, that of a mood its params. */
-export type DetailKind = "playlist" | "album" | "artist" | "search" | "song" | "mood";
+/**
+ * What the right column can show above the queue. The id of a search is what was typed, that of a song its video id, that
+ * of a mood its params, and that of a history the playlist or "all".
+ */
+export type DetailKind = "playlist" | "album" | "artist" | "search" | "song" | "mood" | "history";
 export type Detail = { kind: DetailKind; id: string };
 
 /** One opened detail with everything the user set in it, kept for the way back. */

@@ -58,4 +58,4 @@ export function CutLinks({
 }
 
 /** Whether the pointer is on something that acts by itself, so the row around it must not act too. */
-export const isOnControl = (event: Event) => (event.target as Element).closest("button, a") !== null;
+export const isOnControl = (event: Event) => (event.target as Element).closest("button, a, input") !== null;

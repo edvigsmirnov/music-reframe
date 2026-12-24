@@ -1,18 +1,37 @@
+import { INSIDE_EACH } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
+import { ALL_EDITS } from "../state/edit-actions.ts";
 import { TEXT_SCALES } from "../state/settings.ts";
 import { texts } from "../texts/en.ts";
 import { AccountButton } from "./account-button.tsx";
 import { IconButton } from "./common.tsx";
 import { SearchBox } from "./search-box.tsx";
 
+/** Where the style sheet hides the button for duplicates, the menu has it. */
+const NARROW = "(max-width: 1000px)";
+
 export function TopBar() {
-  const { right, menu, dialog, showNormalPage } = useApp();
+  const { right, menu, dialog, isSignedIn, showNormalPage, lists, openList, files } = useApp();
+  const openDuplicates = () => {
+    if (lists.view.value?.place.kind !== "duplicates") openList({ kind: "duplicates", id: INSIDE_EACH });
+  };
   return (
     <header class="topbar">
       <span class="brand">{texts.brand}</span>
       <SearchBox />
       <span class="spacer" />
       <TextSize />
+      {isSignedIn && <HistoryButton />}
+      {isSignedIn && (
+        <button
+          type="button"
+          class="text-button all-duplicates"
+          title={texts.findAllDuplicates}
+          onClick={openDuplicates}
+        >
+          {texts.duplicates}
+        </button>
+      )}
       <button
         type="button"
         class="text-button toggle-right"
@@ -43,11 +62,34 @@ export function TopBar() {
                 dialog.value = "keys";
               },
             },
+            ...(isSignedIn && matchMedia(NARROW).matches
+              ? [{ label: texts.findAllDuplicates, run: openDuplicates }]
+              : []),
+            ...(isSignedIn ? [{ label: texts.saveAllToFile, run: () => files.saveAll() }] : []),
           ])
         }
       />
       <AccountButton />
     </header>
+  );
+}
+
+/** Opens the history; meanwhile it says what is being saved, or that something waits for the user. */
+function HistoryButton() {
+  const { editing, right, openDetail } = useApp();
+  const stopped = editing.stoppedCount.value;
+  const saving = editing.savingCount.value;
+  const label = stopped ? texts.stoppedEdits(stopped) : saving ? texts.savingEdits(saving) : texts.history;
+  const detail = { kind: "history", id: ALL_EDITS } as const;
+  return (
+    <button
+      type="button"
+      class={`text-button history-button ${stopped ? "needs-decision" : ""}`}
+      title={texts.historyHint}
+      onClick={() => (right.isShown.value && right.isOpen(detail) ? right.back() : openDetail(detail))}
+    >
+      {label}
+    </button>
   );
 }
 

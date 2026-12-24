@@ -14,6 +14,9 @@ export type AlbumState = {
 };
 const NOTHING_YET: AlbumState = { album: null, problem: null };
 
+/** An album that cannot be read counts too, so nothing waits for it for ever. */
+export const isAnswered = ({ album, problem }: AlbumState) => album !== null || problem !== null;
+
 /** Albums with their songs, asked for once and then kept. */
 export class Albums {
   #known = new Map<string, Signal<AlbumState>>();

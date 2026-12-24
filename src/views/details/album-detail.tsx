@@ -4,10 +4,11 @@ import { texts } from "../../texts/en.ts";
 import { ArtistLinks, namesOf } from "../links.tsx";
 import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, SongRow } from "../small-rows.tsx";
+import { AddMissing } from "./add-missing.tsx";
 import { Waiting } from "./details-pane.tsx";
 
 export function AlbumDetail({ open }: { open: OpenDetail }) {
-  const { albums, playSongs } = useApp();
+  const { albums, playSongs, isSignedIn, menu } = useApp();
   const { id } = open.detail;
   const { album, problem } = albums.album(id).value;
   if (!album) return <Waiting problem={problem} retry={() => albums.open(id)} />;
@@ -26,7 +27,14 @@ export function AlbumDetail({ open }: { open: OpenDetail }) {
           </>
         }
       />
-      <PlaceActions place={{ kind: "album", id }} title={title} isEmpty={!songs.length} />
+      <PlaceActions place={{ kind: "album", id }} title={title} isEmpty={!songs.length}>
+        <AddMissing releases={[album]} />
+        {isSignedIn && songs.length > 0 && (
+          <button type="button" class="pill" onClick={(event) => menu.pickPlaylist(songs, { event })}>
+            {texts.addToAnother}
+          </button>
+        )}
+      </PlaceActions>
       <Notice problem={problem} isComplete retry={() => albums.read(id)} />
       {songs.map((song, index) => (
         <SongRow

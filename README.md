@@ -15,7 +15,18 @@ It is not made by YouTube or Google.
 - An artist shows the top songs, the releases by kind and year, the videos and similar artists. A release unfolds to its
   songs in place.
 - An album, or all songs of an artist, can also open as the list.
-- A list can be sorted and filtered, and it plays in the order on screen. Sorting changes only the view, not the playlist.
+- A list can be sorted and filtered, and it plays in the order on screen. Sorting changes only the view until you press
+  "Save this order".
+- Songs, albums and artists can be dragged into a playlist, within it and from one to another. A song that is there
+  already is not added twice. An artist or an album shows how many of its songs the open playlist misses, and one button
+  adds them.
+- Several songs can be selected, and then moved, removed or liked together.
+- "Duplicates" finds songs a playlist has more than once, also as another version, and songs that are in several
+  playlists. You choose which copies to remove.
+- Playlists can be created, renamed and deleted, their order reversed or shuffled, and their privacy changed.
+- Each change shows at once and can be undone, also later from "History". A change that was interrupted, for example by a
+  closed tab, waits there to be finished or undone. One that YouTube Music refuses can be dismissed.
+- One playlist or all of them can be saved to a file for spreadsheets (CSV).
 - Playlists can be filtered, ordered and pinned to the top.
 - The borders between the columns can be dragged, and the text size can be changed.
 - The library lists its songs, albums and artists, the artists you follow and the history.
@@ -27,8 +38,7 @@ It is not made by YouTube or Google.
 - "New releases" lists what the artists you follow released in the last twelve months, by date. It is read once a day.
 - "Recommended" shows the rows of YouTube Music's home page, the charts, and moods and genres. You choose which of them
   show, and in which order.
-- "Normal page" shows YouTube Music's own page at the same place while the music keeps playing. Changes to playlists are
-  made there.
+- "Normal page" shows YouTube Music's own page at the same place while the music keeps playing.
 
 ## Install
 
@@ -38,7 +48,7 @@ The extension is not in the Chrome Web Store. It needs Chrome 120 or later, and 
 2. Open `chrome://extensions` in Chrome and turn on "Developer mode".
 3. Choose "Load unpacked" and select the folder `dist`.
 4. Open <https://music.youtube.com>. Sign in there to see your playlists, your library, "New releases" and "Recommended",
-   and to like songs and follow artists. Search, artists and albums work without a sign-in.
+   and to edit playlists, like songs and follow artists. Search, artists and albums work without a sign-in.
 
 After a later build, press the reload button of Music ReFrame on `chrome://extensions` and reload YouTube Music.
 
@@ -51,9 +61,10 @@ When the interface cannot start, YouTube Music's own page shows with a message. 
 
 ## Data
 
-The extension keeps its settings in this browser, and for each account a copy of the lists it has read and the songs
-played lately. It loads lists from YouTube Music and cover pictures from Google's servers, as the page itself does, and
-sends nothing anywhere else. Removing the extension deletes what it stored.
+The extension keeps its settings in this browser, and for each account a copy of the lists it has read, the songs
+played lately and the last 200 changes to playlists, so that they can be undone. It loads lists from YouTube Music and
+cover pictures from Google's servers, as the page itself does, and sends nothing anywhere else. Removing the extension
+deletes what it stored.
 
 ## Development
 

@@ -1,0 +1,17 @@
+{
+ "status": "STATUS_SUCCEEDED",
+ "playlistEditResults": [
+  {
+   "playlistEditVideoAddedResultData": {
+    "videoId": "id2",
+    "setVideoId": "id3"
+   }
+  },
+  {
+   "playlistEditVideoAddedResultData": {
+    "videoId": "id4",
+    "setVideoId": "id5"
+   }
+  }
+ ]
+}

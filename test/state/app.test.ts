@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { createApp } from "../../src/state/app.ts";
 import { LibraryView } from "../../src/state/library-view.ts";
 import type { BrowserHistory } from "../../src/state/open-lists.ts";
@@ -28,7 +28,9 @@ async function setUp({ address = "/", isSignedIn = true, showNormalPage = () => 
     forward: () => assert.fail("nothing here goes forward"),
   } satisfies BrowserHistory;
   const settings = await openSettings(store);
-  const start = () => createApp({ link: youtube, store, settings, history, placeVideo: () => {}, showNormalPage });
+  const nothing = () => {};
+  const surroundings = { placeVideo: nothing, saveFile: nothing, showNormalPage };
+  const start = () => createApp({ link: youtube, store, settings, history, ...surroundings });
   return { youtube, history, start };
 }
 
@@ -231,4 +233,114 @@ test("shuffle plays a song that was heard lately after the others", async (t) =>
   await app.playSongs(twoArtists, 0, "Songs");
   await app.player.playShuffled(twoArtists, { title: "Songs", place: null });
   assert.deepEqual(queued(), [2, 0]);
+});
+
+/** The app with an own playlist of two songs, "Mine", which was opened last. */
+async function withOwnPlaylist(t: TestContext) {
+  // A message on screen would keep the test process running until it closes.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { youtube, history, start } = await setUp();
+  const { songs, playlists } = youtube.music;
+  const entries = songs.slice(0, 2).map((song) => ({ id: `mine-${song.id}`, song }));
+  playlists.splice(1, 0, { id: "PLmine", title: "Mine", owner: null, privacy: "PRIVATE", entries });
+  const app = await start();
+  await youtube.settled();
+  app.openList({ kind: "playlist", id: "PLmine" });
+  await youtube.settled();
+  const place = () => app.lists.view.value?.place;
+  assert.deepEqual(place(), { kind: "playlist", id: "PLmine" });
+  const ended = () => Promise.all(app.edits.all.value.map((edit) => app.edits.finished(edit)));
+  return { youtube, app, history, place, ended };
+}
+
+test("a deleted playlist closes in the middle and on the right, and the next start does not open it", async (t) => {
+  const { youtube, app, place, ended } = await withOwnPlaylist(t);
+  app.openDetail({ kind: "playlist", id: "PLmine" });
+  await app.editing.delete("PLmine");
+  assert.deepEqual(place(), { kind: "playlist", id: "LM" });
+  assert.equal(app.right.current.value, null);
+  assert.equal("PLmine" in app.settings.playlistOpenedAt.value, false);
+  await ended();
+  assert.equal(
+    youtube.music.playlists.some(({ id }) => id === "PLmine"),
+    false,
+  );
+});
+
+test("the way back does not lead to a deleted playlist", async (t) => {
+  const { youtube, app, history, place, ended } = await withOwnPlaylist(t);
+  const { state, address } = history;
+  app.openList({ kind: "playlist", id: "PLdemo0" });
+  app.openDetail({ kind: "playlist", id: "PLmine" });
+  app.openDetail({ kind: "history", id: "all" });
+  await youtube.settled();
+  await app.editing.delete("PLmine");
+  await ended();
+  Object.assign(history, { state, address });
+  app.lists.followHistory();
+  app.right.back();
+  assert.deepEqual(place(), { kind: "playlist", id: "PLdemo0" });
+  assert.equal(app.right.current.value, null);
+});
+
+test("the duplicates of a deleted playlist close too", async (t) => {
+  const { app, place, ended } = await withOwnPlaylist(t);
+  app.openList({ kind: "duplicates", id: "PLmine" });
+  await app.editing.delete("PLmine");
+  assert.deepEqual(place(), { kind: "playlist", id: "LM" });
+  await ended();
+});
+
+test("a deleted playlist leaves another open list alone", async (t) => {
+  const { app, place, ended } = await withOwnPlaylist(t);
+  app.openList({ kind: "playlist", id: "PLdemo0" });
+  await app.editing.delete("PLmine");
+  assert.deepEqual(place(), { kind: "playlist", id: "PLdemo0" });
+  await ended();
+});
+
+test("a new playlist opens once YouTube Music has it", async (t) => {
+  const { youtube, app, place } = await withOwnPlaylist(t);
+  await app.createPlaylist("Made just now");
+  const made = youtube.music.playlists.find(({ title }) => title === "Made just now");
+  assert.ok(made, "YouTube Music has the playlist");
+  assert.deepEqual(place(), { kind: "playlist", id: made.id });
+});
+
+test("a new playlist does not take the place of a list opened meanwhile", async (t) => {
+  const { youtube, app, place } = await withOwnPlaylist(t);
+  const { answer } = youtube.holdAnswers();
+  const creation = app.createPlaylist("Made just now");
+  app.openList({ kind: "playlist", id: "PLdemo0" });
+  answer();
+  await creation;
+  assert.equal(
+    youtube.music.playlists.some(({ title }) => title === "Made just now"),
+    true,
+  );
+  assert.deepEqual(place(), { kind: "playlist", id: "PLdemo0" });
+});
+
+test("a heart pressed on a song of an edit under way counts after the edit", async (t) => {
+  const { youtube, app, ended } = await withOwnPlaylist(t);
+  const plain = youtube.music.songs.find(({ like }) => like === "INDIFFERENT");
+  assert.ok(plain, "there is a song without a like");
+  const { song } = entry(plain.id);
+  const { answer } = youtube.holdAnswers();
+  await app.editing.likeAll([song], "like");
+  assert.equal(app.reactions.likeOf(song), "like");
+  await app.reactions.toggleLike(song, "like");
+  assert.equal(app.reactions.likeOf(song), "none");
+  const sent = youtube.requests.length;
+  answer();
+  await youtube.settled();
+  // The second edit waits for its turn between two requests.
+  t.mock.timers.runAll();
+  await ended();
+  const likeRequests = youtube.requests.slice(sent).map(({ path }) => path);
+  assert.deepEqual(
+    likeRequests.filter((path) => path.startsWith("/like/")),
+    ["/like/like", "/like/removelike"],
+  );
+  assert.deepEqual([app.reactions.likeOf(song), plain.like], ["none", "INDIFFERENT"]);
 });
