@@ -1,5 +1,4 @@
 import { useSignalEffect } from "@preact/signals";
-import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Release } from "../../library/new-releases.ts";
 import { type Age, ageOf, dayAt } from "../../rules/days.ts";
 import { useApp } from "../../state/app.ts";
@@ -10,6 +9,7 @@ import { namesOf } from "../links.tsx";
 import { PlaceRow } from "../small-rows.tsx";
 import { Head, RowSizeButton } from "./list-head.tsx";
 import { LoadingRows, Notice, Unreadable } from "./list-states.tsx";
+import { PageRows } from "./page-rows.tsx";
 
 const ALL = "all";
 const AGES: Age[] = ["week", "month", "earlier"];
@@ -77,24 +77,10 @@ function ReleasesBody({ view }: { view: ReleasesView }) {
 }
 
 function ReleaseRows({ view }: { view: ReleasesView }) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = view.scrollTop;
-  }, []);
   const today = dayAt(Date.now());
   const byAge = Map.groupBy(view.shown.value, ({ day }) => ageOf(day, today));
   return (
-    <div
-      class="rows library-rows"
-      data-rows
-      tabIndex={-1}
-      ref={box}
-      role="group"
-      aria-label={texts.pages.releases}
-      onScroll={(event) => {
-        view.scrollTop = event.currentTarget.scrollTop;
-      }}
-    >
+    <PageRows view={view} label={texts.pages.releases} look="library-rows">
       {AGES.map((age) => {
         const releases = byAge.get(age);
         return (
@@ -108,7 +94,7 @@ function ReleaseRows({ view }: { view: ReleasesView }) {
           )
         );
       })}
-    </div>
+    </PageRows>
   );
 }
 

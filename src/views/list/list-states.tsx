@@ -16,7 +16,7 @@ export function Notice({ problem, isComplete, retry }: NoticeProps) {
   const unreachable = isComplete ? texts.storedCopy : texts.partlyRead;
   return (
     <div class="notice" role="status">
-      <span>{problem === "changed" ? texts.listChanged : unreachable}</span>
+      <span>{problem === "unreachable" ? unreachable : texts.listProblems[problem]}</span>
       <TryAgain retry={retry} />
     </div>
   );
@@ -25,7 +25,7 @@ export function Notice({ problem, isComplete, retry }: NoticeProps) {
 /** Stands in for a list that could not be read at all. */
 export const Unreadable = ({ problem, retry }: { problem: Problem; retry: () => void }) => (
   <Empty>
-    <p>{problem === "changed" ? texts.listChanged : texts.listUnreachable}</p>
+    <p>{texts.listProblems[problem]}</p>
     <TryAgain retry={retry} />
   </Empty>
 );

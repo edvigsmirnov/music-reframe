@@ -1,15 +1,15 @@
-import { findPart, list, need, pageSections, part, picture, runsText, text } from "./answer.ts";
+import { findPart, list, need, needPage, pageSections, part, picture, runsText, SHELF_HEAD, text } from "./answer.ts";
 import { keepFound, readFoundTile } from "./found.ts";
 import { readEntry } from "./song.ts";
 import type { AlbumInfo, Artist, Listed, MoreList, RadioStart, Song } from "./types.ts";
 
 const HEADS = ["musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer", "musicHeaderRenderer"];
-const SHELF_HEAD = ["header", "musicCarouselShelfBasicHeaderRenderer"];
 /** Episodes of podcasts, which are left to the normal page, stand on a shelf of their own. */
 const EPISODE = "musicMultiRowListItemRenderer";
 
 /** The page of an artist. What a shelf holds is told by its tiles, since its title follows the language. */
 export function readArtist(answer: unknown, id: string): Artist {
+  needPage(answer, "the page of an artist");
   const head = need(
     HEADS.map((name) => part(answer, "header", name)).find((found) => found !== undefined),
     "the head of an artist",

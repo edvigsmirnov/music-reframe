@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import type { PartState } from "../../library/recommendations.ts";
 import { isFixedBlock } from "../../rules/blocks.ts";
 import { useApp } from "../../state/app.ts";
@@ -12,6 +12,7 @@ import { Empty, IconButton } from "../common.tsx";
 import { FoundRows } from "../small-rows.tsx";
 import { Head, RowSizeButton } from "./list-head.tsx";
 import { LoadingRows, Notice, Unreadable } from "./list-states.tsx";
+import { PageRows } from "./page-rows.tsx";
 
 /** How many items a shelf shows until it is unfolded; it fills whole lines of two, three and four columns. */
 const FEW = 12;
@@ -68,26 +69,12 @@ function RecommendedBody({ view }: { view: RecommendedView }) {
 }
 
 function Blocks({ view }: { view: RecommendedView }) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = view.scrollTop;
-  }, []);
   return (
-    <div
-      class="rows library-rows blocks"
-      data-rows
-      tabIndex={-1}
-      ref={box}
-      role="group"
-      aria-label={texts.pages.recommended}
-      onScroll={(event) => {
-        view.scrollTop = event.currentTarget.scrollTop;
-      }}
-    >
+    <PageRows view={view} label={texts.pages.recommended} look="library-rows blocks">
       {view.shown.value.map((block) => (
         <BlockBody key={block.id} view={view} block={block} />
       ))}
-    </div>
+    </PageRows>
   );
 }
 
@@ -250,7 +237,7 @@ function PartWaiting({ problem, retry }: { problem: PartState<unknown>["problem"
   if (!problem) return <p class="block-note">{texts.loading}…</p>;
   return (
     <p class="block-note">
-      {problem === "changed" ? texts.detailChanged : texts.detailUnreachable}{" "}
+      {texts.detailProblems[problem]}{" "}
       <button type="button" class="pill" onClick={retry}>
         {texts.tryAgain}
       </button>

@@ -118,7 +118,7 @@ export type App = {
   findOwn(typed: string): { playlists: PlaylistInfo[]; songs: OwnSong[] };
   /** Opens an artist or an album on the right, a playlist in the middle, and plays a song or a video. */
   openFound(found: Found): void;
-  /** Takes over the place of the browser's address, after a visit to the normal page. */
+  /** Takes over the place of the browser's address and what the page repeats, after a visit to the normal page. */
   followAddress(): Promise<void>;
   /** Shows the list of the entry the browser moved to in its history. */
   followHistory(): Promise<void>;
@@ -151,15 +151,17 @@ export type App = {
 export async function createApp(surroundings: Surroundings): Promise<App> {
   const { link, store, settings, history, placeVideo, saveFile } = surroundings;
   const accountKey = await link.call("accountKey", null);
+  /** Whose records are kept, also when nobody is signed in. */
+  const storeKey = accountKey ?? SIGNED_OUT_KEY;
   const youtube = new YouTubeMusic(link);
-  const playlists = new Playlists(youtube, store, accountKey ?? SIGNED_OUT_KEY);
-  const albums = new Albums(youtube, store, accountKey ?? SIGNED_OUT_KEY);
+  const playlists = new Playlists(youtube, store, storeKey);
+  const albums = new Albums(youtube, store, storeKey);
 
-  const artists = new Artists(youtube, store, accountKey ?? SIGNED_OUT_KEY);
+  const artists = new Artists(youtube, store, storeKey);
 
   const search = new Search(youtube);
 
-  const heard = new HeardSongs(store, accountKey ?? SIGNED_OUT_KEY);
+  const heard = new HeardSongs(store, storeKey);
   heard.load();
   const shuffled = <Item extends Song>(songs: Item[], heardLately: ReadonlySet<string>) =>
     settings.shuffleKind.value === "random"
@@ -171,12 +173,15 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     onStart: ({ videoId }) => heard.add(videoId),
   });
   link.listen((event) => player.hear(event));
+  const followPage = () =>
+    player.followPage().catch((error) => console.error("Music ReFrame could not read the page's queue:", error));
+  followPage();
   effect(() => {
     if (settings.isAutoplayOn.value) untracked(() => player.continueAtEnd());
   });
   const messages = new Messages();
 
-  const libraryPlaces = new LibraryPlaces(youtube, store, accountKey ?? SIGNED_OUT_KEY);
+  const libraryPlaces = new LibraryPlaces(youtube, store, storeKey);
   const songLists = new SongLists(playlists, albums, artists);
   const likes = new Likes(youtube, playlists);
   const showingHistory = { label: texts.showHistory, run: () => openDetail({ kind: "history", id: ALL_EDITS }) };
@@ -187,18 +192,14 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     playlists,
     likes,
     store,
-    accountKey: accountKey ?? SIGNED_OUT_KEY,
+    accountKey: storeKey,
     askAccount: () => link.call("accountKey", null),
     onStop: sayStopped,
-    onSongsLeftOut: ({ label }, counts) => messages.say(texts.editWithLeftOut(label, counts), showingHistory),
+    onLeftOut: ({ label }, counts) => messages.say(texts.editWithLeftOut(label, counts), showingHistory),
   });
   const follows = new Follows(youtube, artists, libraryPlaces);
-  const newReleases = new NewReleases(
-    { youtube, albums, library: libraryPlaces, follows },
-    store,
-    accountKey ?? SIGNED_OUT_KEY,
-  );
-  const recommendations = new Recommendations(youtube, store, accountKey ?? SIGNED_OUT_KEY);
+  const newReleases = new NewReleases({ youtube, albums, library: libraryPlaces, follows }, store, storeKey);
+  const recommendations = new Recommendations(youtube, store, storeKey);
   const reactions = new Reactions({
     likes,
     follows,
@@ -383,7 +384,10 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
   };
   const playList = async (place: MusicPlace, from: number | "shuffled" | undefined) => {
     const list = songLists.of(place);
+    const isStillWanted = player.claimStart();
     await list.openStart();
+    if (!isStillWanted()) return;
+    if (!list.content.value.playlist) return messages.say(texts.songsUnread);
     await play(place, list, () => list.content.value.playlist?.entries.map(({ song }) => song) ?? [], from);
   };
 
@@ -444,6 +448,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     },
     openFound,
     async followAddress() {
+      followPage();
       await translateAddress(history, youtube);
       const { address } = history;
       pagePlace = placeOf(address);

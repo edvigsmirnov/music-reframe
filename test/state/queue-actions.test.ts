@@ -11,7 +11,8 @@ import { QueueActions } from "../../src/state/queue-actions.ts";
 import { texts } from "../../src/texts/en.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
-import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+import { nextAnswer } from "../pretend/discovery-answers.ts";
+import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 // A message on screen would keep the test process running until it closes.
 mock.timers.enable({ apis: ["setTimeout"] });
@@ -73,6 +74,38 @@ test("an album that was never open is read and added as a whole", async () => {
   await actions.addPlace({ kind: "album", id: made.id }, "end");
   assert.deepEqual(queued(), [0, ...songs.keys()]);
   assert.equal(messages.current.value?.text, texts.addedToQueue(songs.length));
+});
+
+test("a playlist whose reading breaks off after the first songs does not join the queue, and a message says so", async () => {
+  const { youtube, actions, player, messages, songs, queued } = await setUp();
+  const [song] = youtube.music.songs;
+  assert.ok(song, "there is a song");
+  const entries = Array.from({ length: SONGS_PER_ANSWER + 1 }, (_, place) => ({ id: `long-${place}`, song }));
+  youtube.music.playlists.push({ id: "PLlong", title: "Long", owner: null, privacy: "PRIVATE", entries });
+  await player.playFrom(songs.slice(0, 1), 0, { title: "Song", place: null });
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    if (name === "request") youtube.failNext("/browse", "refuse");
+    return answer;
+  };
+  await actions.addPlace({ kind: "playlist", id: "PLlong" }, "end");
+  assert.deepEqual([queued(), messages.current.value?.text], [[0], texts.songsUnread]);
+});
+
+test("a radio without other songs leaves the queue as it was and says that there is none", async () => {
+  const { youtube, actions, player, messages, songs, queued } = await setUp();
+  const [song] = songs;
+  const made = youtube.music.songs.find(({ id }) => id === song?.videoId);
+  assert.ok(song && made, "the pretend library has the song");
+  await player.playFrom(songs.slice(0, 3), 0, { title: "Album", place: null });
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    return name === "request" ? (JSON.stringify(nextAnswer([made], null, null)) as typeof answer) : answer;
+  };
+  await actions.startRadioOfSong(song);
+  assert.deepEqual([queued(), messages.current.value?.text], [[0, 1, 2], texts.noRadio(song.title)]);
 });
 
 test("the message after Clear brings the songs back", async () => {

@@ -13,10 +13,15 @@ class PretendElement {
   closest: (selector: string) => PretendElement | null = () => null;
   dataset = {};
 }
-class PretendCheckbox extends PretendElement {
-  type = "checkbox";
+class PretendInput extends PretendElement {
+  type: string;
+
+  constructor(type: string) {
+    super();
+    this.type = type;
+  }
 }
-const elements = { HTMLElement: PretendElement, HTMLInputElement: PretendCheckbox };
+const elements = { HTMLElement: PretendElement, HTMLInputElement: PretendInput };
 Object.assign(globalThis, { ...elements, HTMLButtonElement: class extends PretendElement {} });
 
 const asSong = ({ id, title, seconds }: DemoSong): Song => ({
@@ -96,10 +101,18 @@ test("holding Shift and the right arrow goes on song by song", async () => {
 
 test("Space pauses the music, but is left to a checkbox that has the focus", async () => {
   const { app, press } = await playing();
-  const isTaken = press(" ", {}, new PretendCheckbox());
+  const isTaken = press(" ", {}, new PretendInput("checkbox"));
   assert.deepEqual([isTaken, app.player.state.value.isPlaying], [false, true]);
   assert.equal(press(" "), true);
   assert.equal(app.player.state.value.isPlaying, false);
+});
+
+test("a letter typed into a field that filters stays in the field", async () => {
+  const { app, press } = await playing();
+  assert.equal(press("r", {}, new PretendInput("search")), false);
+  assert.equal(app.player.repeat.value, "off");
+  assert.equal(press("r"), true);
+  assert.equal(app.player.repeat.value, "queue");
 });
 
 /** An own playlist of five songs, a to e, in the middle; b and c are selected, and the mark is on c. */

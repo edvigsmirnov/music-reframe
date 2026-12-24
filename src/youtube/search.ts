@@ -1,5 +1,5 @@
 import { list, need, nextToken, part, runsText } from "./answer.ts";
-import { keepFound, readFoundCard, readFoundRow } from "./found.ts";
+import { keepFound, readFoundCard, readFoundRow, readRowsOfCard } from "./found.ts";
 import type { Found, Page } from "./types.ts";
 
 export const SEARCH_KINDS = ["song", "artist", "album", "video", "playlist"] as const;
@@ -19,7 +19,10 @@ export function readSearch(answer: unknown): Found[] {
   const sections = readSections(answer);
   const found = sections.flatMap((section) => {
     const card = part(section, "musicCardShelfRenderer");
-    if (card) return [readFoundCard(card)];
+    if (card) {
+      const best = readFoundCard(card);
+      return [best, ...readRowsOfCard(card, best)];
+    }
     return list(section, "itemSectionRenderer", "contents")
       .filter((item) => part(item, "musicResponsiveListItemRenderer"))
       .map((item) => readFoundRow(item, true));

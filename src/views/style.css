@@ -209,8 +209,16 @@ input:is([type="search"], [type="text"]):focus {
   border-bottom: 1px solid var(--line);
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
   font-weight: 700;
   white-space: nowrap;
+}
+.logo {
+  flex: none;
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
 }
 .search {
   position: relative;
@@ -760,6 +768,9 @@ input:is([type="search"], [type="text"]):focus {
   position: fixed;
   z-index: 31;
   min-width: 200px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: 5px;
   background: var(--bg-over);
   border: 1px solid var(--line-over);
@@ -1514,12 +1525,13 @@ kbd {
 .page-button:hover {
   background: #33333a;
 }
+/* Above the button it names. */
 .page-notice {
   position: fixed;
-  left: 50%;
-  bottom: 90px;
+  right: 408px;
+  bottom: 134px;
   z-index: 10000;
-  transform: translateX(-50%);
+  max-width: min(420px, 100vw - 424px);
   margin: 0;
   padding: 10px 16px;
   border-radius: 8px;

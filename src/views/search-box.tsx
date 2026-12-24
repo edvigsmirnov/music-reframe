@@ -64,7 +64,7 @@ export function SearchBox() {
   );
 }
 
-/** An own playlist opens in the middle and a song plays; all else opens on the right. */
+/** Playlists open in the middle and songs play; artists, albums and the results for a phrase open on the right. */
 function opensOnRight(chosen: Suggestion | undefined): boolean {
   if (chosen?.kind === "own playlist") return false;
   return chosen?.kind !== "result" || chosen.found.kind === "artist" || chosen.found.kind === "album";
@@ -79,7 +79,7 @@ function leave(form: HTMLFormElement, chosen: Suggestion | undefined) {
 }
 
 function SuggestionLine({ suggestion }: { suggestion: Suggestion }) {
-  if (suggestion.kind === "phrase") return <Cut text={suggestion.phrase} kind="phrase" />;
+  if (suggestion.kind === "phrase") return <Cut text={suggestion.phrase} look="phrase" />;
   if (suggestion.kind === "own playlist") {
     const { title, cover } = suggestion.playlist;
     return <Line cover={cover} title={title} facts={texts.kinds.playlist} />;

@@ -19,11 +19,12 @@ function MenuBox({ open }: { open: OpenMenu }) {
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const inside = (place: number, size: number, limit: number) =>
-      `${Math.max(EDGE_PX, Math.min(place, limit - size - EDGE_PX))}px`;
-    element.style.left = inside(open.x, element.offsetWidth, innerWidth);
-    element.style.top = inside(open.y, element.offsetHeight, bottomLimit(element));
+    // What the user types can add a row.
+    const observer = new ResizeObserver(() => place(element, open));
+    observer.observe(element);
+    place(element, open);
     element.querySelector<HTMLElement>("input, button")?.focus({ focusVisible: false } as FocusOptions);
+    return () => observer.disconnect();
   }, [open]);
 
   return (
@@ -43,11 +44,23 @@ function MenuBox({ open }: { open: OpenMenu }) {
   );
 }
 
-/** YouTube's video is drawn over our screen, so a menu in its columns ends above it. */
-function bottomLimit(menu: HTMLElement): number {
+/**
+ * Puts the menu where it was asked for, but inside the window. YouTube's video is drawn over our screen, so a menu in its
+ * columns ends above it or, when it is too high for that, stands to its right.
+ */
+function place(menu: HTMLElement, { x, y }: OpenMenu) {
+  const { offsetWidth: width, offsetHeight: height } = menu;
+  const inside = (wanted: number, size: number, limit: number) =>
+    Math.max(EDGE_PX, Math.min(wanted, limit - size - EDGE_PX));
+  let left = inside(x, width, innerWidth);
+  let bottomLimit = innerHeight;
   const video = (menu.getRootNode() as ParentNode).querySelector(".video-tile")?.getBoundingClientRect();
-  const { left, right } = menu.getBoundingClientRect();
-  return video && left < video.right && right > video.left ? video.top : innerHeight;
+  if (video && left < video.right && left + width > video.left) {
+    if (height + 2 * EDGE_PX <= video.top) bottomLimit = video.top;
+    else left = inside(video.right + EDGE_PX, width, innerWidth);
+  }
+  menu.style.left = `${left}px`;
+  menu.style.top = `${inside(y, height, bottomLimit)}px`;
 }
 
 function Entry({ entry }: { entry: MenuEntry }) {

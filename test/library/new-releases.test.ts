@@ -195,6 +195,23 @@ test("reading for all reads an artist again that was read a moment ago", async (
   assert.equal(pagesRead(), 2);
 });
 
+for (const [isForAllFirst, pages] of [
+  [false, 2],
+  [true, 1],
+] as const) {
+  const first = isForAllFirst ? "a reading for all" : "the daily reading";
+  test(`reading for all during ${first} reads the page of an artist ${pages} times`, async () => {
+    const { youtube, start, pagesRead } = setUp();
+    const { newReleases } = start();
+    const { answer } = youtube.holdAnswers();
+    const reading = newReleases.read({ isForAll: isForAllFirst });
+    const readingAgain = newReleases.read({ isForAll: true });
+    answer();
+    await Promise.all([reading, readingAgain]);
+    assert.equal(pagesRead(), pages);
+  });
+}
+
 test("an album with a song that came out ahead of it has the day of its newest song", async () => {
   const { youtube, publish, start } = setUp();
   const id = publish(0, "2026-12-20");
@@ -210,16 +227,21 @@ test("an album with a song that came out ahead of it has the day of its newest s
   );
 });
 
-test("an album of this year whose songs have no date counts from the day it was found", async () => {
-  const { publish, start } = setUp();
-  publish(0, "2026");
-  const { newReleases } = start();
-  await newReleases.read();
-  assert.deepEqual(
-    newReleases.releases.value.map(({ day }) => day),
-    ["2026-12-23"],
-  );
-});
+for (const [year, releasedOn] of [
+  ["of this year", "2026"],
+  ["without a year", "undated"],
+] as const) {
+  test(`an album ${year} whose songs have no date counts from the day it was found`, async () => {
+    const { publish, start } = setUp();
+    publish(0, releasedOn);
+    const { newReleases } = start();
+    await newReleases.read();
+    assert.deepEqual(
+      newReleases.releases.value.map(({ day }) => day),
+      ["2026-12-23"],
+    );
+  });
+}
 
 for (const [unfollowed, left] of [
   ["first", "second"],

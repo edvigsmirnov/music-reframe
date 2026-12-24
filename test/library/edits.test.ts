@@ -54,9 +54,9 @@ async function setUp() {
     const askAccount = async () => (youtube.isSignedIn ? accountKey : null);
     const onStop = ({ problem }: Edit) => stopped.push(String(problem));
     const { locks, close } = browser.openTab();
-    const onSongsLeftOut = (_: Edit, counts: LeftOutCounts) => leftOutCounts.push(counts);
+    const onLeftOut = (_: Edit, counts: LeftOutCounts) => leftOutCounts.push(counts);
     const parts = { youtube: music, playlists, likes, store, accountKey, askAccount, clock, locks };
-    const edits = new Edits({ ...parts, onStop, onSongsLeftOut });
+    const edits = new Edits({ ...parts, onStop, onLeftOut });
     await playlists.openList();
     await Promise.all([playlists.open("A"), playlists.open("B")]);
     await edits.load();
@@ -145,7 +145,7 @@ test("an edit tells how many songs YouTube Music did not take", async () => {
   const step = insert("A", "bf") as Extract<Step, { kind: "insert" }>;
   step.entries.push(entry("planned-unknown"));
   const edit = await make(step);
-  const counts = { refused: 1, staying: 0 };
+  const counts = { refused: 1, staying: 0, keptPlaylists: 0 };
   assert.deepEqual([leftOutCounts, edits.leftOutCounts(edit)], [[counts], counts]);
 });
 
@@ -159,7 +159,7 @@ test("a move tells how many songs stay because the other playlist lost them mean
   inB.entries.pop();
   const edit = await make(...steps);
   assert.deepEqual([real("A"), real("B")], ["abce", "vwxyzd"]);
-  const counts = { refused: 0, staying: 1 };
+  const counts = { refused: 0, staying: 1, keptPlaylists: 0 };
   assert.deepEqual([leftOutCounts, edits.leftOutCounts(edit)], [[counts], counts]);
 });
 
@@ -171,7 +171,7 @@ test("an undo tells how many songs it could not bring back", async () => {
   await edits.undo(edit);
   await edits.finished(edits.all.value[0] as Edit);
   assert.equal(real("A"), "bcde");
-  const counts = { refused: 1, staying: 0 };
+  const counts = { refused: 1, staying: 0, keptPlaylists: 0 };
   assert.deepEqual([leftOutCounts, edits.leftOutCounts(edit)], [[counts], counts]);
 });
 
@@ -192,7 +192,7 @@ test("a song that could not be added to the other playlist stays where it was", 
   assert.ok(lost, "the song b is taken out of YouTube Music");
   await make(...steps);
   assert.deepEqual([real("A")?.replace("?", "b"), real("B")], ["abce", "vwxyzd"]);
-  assert.deepEqual(leftOutCounts, [{ refused: 1, staying: 0 }]);
+  assert.deepEqual(leftOutCounts, [{ refused: 1, staying: 0, keptPlaylists: 0 }]);
 });
 
 test("more songs than one request takes are all added, and all put in a new order", async () => {
@@ -436,7 +436,7 @@ test("undoing a new playlist deletes it although the library does not list it ye
 });
 
 test("undoing a new playlist keeps it when it got songs since", async () => {
-  const { youtube, edits, playlists, make, insert, songOf } = await setUp();
+  const { youtube, edits, playlists, leftOutCounts, make, insert, songOf } = await setUp();
   const creation = await make(
     { kind: "create", playlistId: "planned", title: "Made just now", privacy: "PRIVATE" },
     insert("planned", "ab"),
@@ -455,6 +455,8 @@ test("undoing a new playlist keeps it when it got songs since", async () => {
     playlists.list.value?.some(({ id }) => id === made.id),
     true,
   );
+  const counts = { refused: 0, staying: 0, keptPlaylists: 1 };
+  assert.deepEqual([leftOutCounts, edits.leftOutCounts(creation)], [[counts], counts]);
 });
 
 test("a deletion that is finished later keeps the songs that came in between", async () => {
@@ -703,7 +705,7 @@ test("an edit under way in another tab cannot be taken back", async () => {
   await other.edits.load();
   const [seen] = other.edits.all.value;
   assert.equal(seen?.id, edit.id);
-  await other.edits.undo(seen);
+  assert.equal(await other.edits.undo(seen), false);
   assert.equal(other.edits.all.value.length, 1);
   answer();
   assert.equal((await edits.finished(edit)).state, "done");
@@ -798,6 +800,80 @@ for (const isCarriedOut of [false, true]) {
     });
   }
 }
+
+test("undo of a removal whose tab closed brings the rows back although the playlist reads late", async () => {
+  const up = await setUp();
+  up.youtube.staleReads = 4;
+  const { next, edit } = await closeTabAt(up, "ACTION_REMOVE_VIDEO", true, [up.remove("A", "bc")]);
+  await next.edits.undo(edit);
+  assert.equal((await next.edits.finished(next.edits.all.value[0] as Edit)).state, "done");
+  assert.equal(up.real("A"), "abcde");
+});
+
+test("undo of a deletion whose tab closed brings the playlist back although the library reads late", async () => {
+  const up = await setUp();
+  const { youtube } = up;
+  const isOfLibrary = (sent: unknown) => JSON.stringify(sent).includes("FEmusic_liked_playlists");
+  const lateList = await youtube.call("request", { path: "/browse", body: { browseId: "FEmusic_liked_playlists" } });
+  const deletion = { kind: "delete", playlistId: "A", onlyIfEmpty: false } as const;
+  const { next, edit } = await closeTabAt(up, "/playlist/delete", true, [deletion]);
+  const { call } = youtube;
+  let lateReadings = 3;
+  youtube.call = async (name, sent) => {
+    if (!isOfLibrary(sent) || lateReadings-- <= 0) return call(name, sent);
+    return lateList as Awaited<ReturnType<typeof call<typeof name>>>;
+  };
+  await next.edits.undo(edit);
+  assert.equal((await next.edits.finished(next.edits.all.value[0] as Edit)).state, "done");
+  const restored = youtube.music.playlists.filter(({ title }) => title === "List A");
+  assert.deepEqual(
+    restored.map(({ entries }) => entries.map(({ song }) => song)),
+    [[..."abcde"].map(up.songOf)],
+  );
+});
+
+test("a removal whose answer is lost ends well although the playlist reads late", async () => {
+  const { youtube, make, remove, real, editRequests } = await setUp();
+  youtube.failNext(EDIT, "lose answer");
+  youtube.staleReads = 2;
+  const edit = await make(remove("A", "bc"));
+  assert.deepEqual([edit.state, real("A"), editRequests()], ["done", "ade", 1]);
+});
+
+/** Three songs that all have this like, and their likes on YouTube Music. */
+async function withLikes(up: Awaited<ReturnType<typeof setUp>>, like: "like" | "none") {
+  const letters = [..."abc"];
+  for (const letter of letters) up.songOf(letter).like = like === "like" ? "LIKE" : "INDIFFERENT";
+  await up.playlists.open(LIKED_MUSIC);
+  return {
+    songs: letters.map((letter) => entry(up.songOf(letter).id, { like }).song),
+    saved: () => letters.map((letter) => up.songOf(letter).like),
+  };
+}
+
+test("undo of taken-back likes gives them again after a reload", async () => {
+  const up = await setUp();
+  const { songs, saved } = await withLikes(up, "like");
+  const edit = await up.make({ kind: "like", songs, like: "none" });
+  assert.deepEqual(saved(), ["INDIFFERENT", "INDIFFERENT", "INDIFFERENT"]);
+  up.close();
+  const { edits, playlists } = await up.openTab();
+  await playlists.open(LIKED_MUSIC);
+  await edits.undo(edit);
+  await edits.finished(edits.all.value[0] as Edit);
+  assert.deepEqual(saved(), ["LIKE", "LIKE", "LIKE"]);
+});
+
+test("undo of likes whose tab closed at the last song takes all of them back", async () => {
+  const up = await setUp();
+  const { songs, saved } = await withLikes(up, "none");
+  const { next, edit } = await closeTabAt(up, up.songOf("c").id, true, [{ kind: "like", songs, like: "like" }]);
+  assert.deepEqual(saved(), ["LIKE", "LIKE", "LIKE"]);
+  await next.playlists.open(LIKED_MUSIC);
+  await next.edits.undo(edit);
+  await next.edits.finished(next.edits.all.value[0] as Edit);
+  assert.deepEqual(saved(), ["INDIFFERENT", "INDIFFERENT", "INDIFFERENT"]);
+});
 
 test("a creation whose answer never arrives makes one playlist", async () => {
   const { youtube, make } = await setUp();

@@ -8,7 +8,7 @@ export type RecordStore = {
 type Versioned<Value> = { version: number; value: Value };
 
 /** Records of one kind. A record written by another version of its form counts as missing. */
-export class Shelf<Value> {
+export class RecordShelf<Value> {
   #store: RecordStore;
   #prefix: string;
   #version: number;
@@ -42,5 +42,12 @@ export class Shelf<Value> {
   /** Writes a copy of what YouTube Music holds. When that fails, it is read from there again next time. */
   async writeCopy(id: string, value: Value): Promise<void> {
     await this.write(id, value).catch((error) => console.error(`Music ReFrame could not store ${id}:`, error));
+  }
+
+  /** Removes a copy of what YouTube Music held. When that fails, it only takes up space. */
+  async removeCopy(id: string): Promise<void> {
+    await this.#store
+      .remove([this.#prefix + id])
+      .catch((error) => console.error(`Music ReFrame could not remove the copy of ${id}:`, error));
   }
 }

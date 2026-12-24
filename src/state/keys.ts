@@ -57,8 +57,16 @@ const actions: Record<string, (app: App) => void> = {
   },
 };
 
+const OTHER_ALPHABET = /^(?!\p{Script=Latin})\p{L}$/u;
+
+/** What the key types, or its Latin letter when the keyboard is set to another alphabet. */
+const typedSign = ({ key, code }: KeyboardEvent) =>
+  (OTHER_ALPHABET.test(key) && code.match(/^Key([A-Z])$/)?.[1]) || key;
+
 /** "Ctrl+a" or "Shift+ArrowUp"; Shift is left out for signs, since it is part of typing them. */
-export function keyName({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): string {
+export function keyName(event: KeyboardEvent): string {
+  const { ctrlKey, metaKey, altKey, shiftKey } = event;
+  const key = typedSign(event);
   const isSign = key.length === 1;
   const held = [(ctrlKey || metaKey) && "Ctrl", altKey && "Alt", shiftKey && !isSign && "Shift"];
   return [...held.filter(Boolean), isSign ? key.toLowerCase() : key].join("+");

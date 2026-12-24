@@ -20,7 +20,7 @@ function EditRow({ row }: { row: HistoryRow }) {
     state !== "saving" && texts.editedAt(new Date(edit.madeAt)),
     texts.editStates[state],
     problem && texts.editProblems[problem],
-    ...texts.leftOutSongs(edits.leftOutCounts(edit)),
+    ...texts.leftOut(edits.leftOutCounts(edit)),
   ];
   return (
     <div

@@ -1,6 +1,6 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import { type Day, dayAt, daysBefore, yearBefore, yearOf } from "../rules/days.ts";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { Album, AlbumInfo } from "../youtube/types.ts";
 import type { Albums } from "./albums.ts";
 import type { Follows } from "./follows.ts";
@@ -44,12 +44,15 @@ export class NewReleases {
   #problem = signal<Problem | null>(null);
   #loading: Promise<void> | undefined;
   #reading: Promise<void> | undefined;
+  /** Whether the reading under way asks for all artists. */
+  #isReadingAll = false;
   #isAskedAgain = false;
+  #isAskedForAll = false;
   #youtube: YouTubeMusic;
   #albums: Albums;
   #library: LibraryPlaces;
   #follows: Follows;
-  #shelf: Shelf<StoredReleases>;
+  #shelf: RecordShelf<StoredReleases>;
   #now: () => number;
 
   constructor(
@@ -62,7 +65,7 @@ export class NewReleases {
     this.#albums = parts.albums;
     this.#library = parts.library;
     this.#follows = parts.follows;
-    this.#shelf = new Shelf(store, `${accountKey}/`, 2);
+    this.#shelf = new RecordShelf(store, `${accountKey}/`, 2);
     this.#now = now;
     this.progress = this.#progress;
     this.problem = this.#problem;
@@ -81,7 +84,10 @@ export class NewReleases {
 
   /** Reads the followed artists that were not read within a day, or all of them. */
   read({ isForAll = false } = {}): Promise<void> {
-    if (this.#reading) this.#isAskedAgain = true;
+    if (this.#reading) {
+      this.#isAskedAgain = true;
+      this.#isAskedForAll ||= isForAll && !this.#isReadingAll;
+    }
     this.#reading ??= this.#readInTurn(isForAll).finally(() => {
       this.#reading = undefined;
     });
@@ -102,12 +108,15 @@ export class NewReleases {
     await this.#read(isForAll);
     // An artist followed during a reading is not part of it.
     while (this.#isAskedAgain) {
+      const isForAllNext = this.#isAskedForAll;
       this.#isAskedAgain = false;
-      await this.#read(false);
+      this.#isAskedForAll = false;
+      await this.#read(isForAllNext);
     }
   }
 
   async #read(isForAll: boolean) {
+    this.#isReadingAll = isForAll;
     this.#loading ??= this.#shelf.read("new-releases").then((stored) => {
       if (stored) this.#stored.value = stored;
     });
@@ -139,7 +148,7 @@ export class NewReleases {
       this.#progress.value = null;
       if (problems.includes("unreachable")) this.#problem.value = "unreachable";
       // Some followed channels have no page of an artist, which says nothing about the others.
-      else this.#problem.value = total > 0 && problems.length === total ? "changed" : null;
+      else this.#problem.value = problems.length === total && problems.includes("changed") ? "changed" : null;
     });
   }
 
@@ -163,7 +172,7 @@ export class NewReleases {
     } catch (error) {
       console.error(`Music ReFrame could not read the releases of the artist ${artistId}:`, error);
       const problem = problemOf(error);
-      if (problem === "changed") await this.#add(artistId, new Map(), false);
+      if (problem !== "unreachable") await this.#add(artistId, new Map(), false);
       return problem;
     }
   }
@@ -189,7 +198,8 @@ export class NewReleases {
     }
     const { songs, ...info } = album;
     const today = this.#today();
-    const day = (await this.#publishDay(album)) ?? (album.year === yearOf(today) ? today : `${album.year}-01-01`);
+    const isOfEarlierYear = album.year !== null && album.year !== yearOf(today);
+    const day = (await this.#publishDay(album)) ?? (isOfEarlierYear ? `${album.year}-01-01` : today);
     const isSeen = isFirstTime && daysBefore(today, day) > NEW_AT_FIRST_DAYS;
     return { album: info, day, artistIds: [], isSeen };
   }

@@ -1,5 +1,5 @@
 import { findPart, list, need, part, picture, runsText, text } from "./answer.ts";
-import { readArtists, readSeconds } from "./song.ts";
+import { readAlbumName, readArtists, readSeconds } from "./song.ts";
 import type { Page, Song } from "./types.ts";
 
 /** The songs of the page's own queue. */
@@ -31,14 +31,11 @@ const songOf = (item: unknown) =>
 function readQueueItem(item: unknown): Song {
   const row = need(songOf(item), "a song of the queue");
   const byline = list(row, "longBylineText", "runs");
-  const album = byline.find((run) => text(run, "navigationEndpoint", "browseEndpoint", "browseId")?.startsWith("MPRE"));
   return {
     videoId: need(text(row, "videoId"), "the id of a song of the queue"),
     title: need(runsText(part(row, "title")), "the title of a song of the queue"),
     artists: readArtists(byline),
-    album: album
-      ? { id: text(album, "navigationEndpoint", "browseEndpoint", "browseId"), name: text(album, "text") ?? "" }
-      : null,
+    album: readAlbumName([byline]),
     seconds: readSeconds(runsText(part(row, "lengthText"))),
     cover: picture(part(row, "thumbnail")),
     like: "none",

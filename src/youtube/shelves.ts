@@ -1,4 +1,15 @@
-import { findPart, list, need, nextToken, pageSections, part, runsText, text, UnreadableAnswer } from "./answer.ts";
+import {
+  findPart,
+  list,
+  need,
+  nextToken,
+  pageSections,
+  part,
+  runsText,
+  SHELF_HEAD,
+  text,
+  UnreadableAnswer,
+} from "./answer.ts";
 import { keepFound, readFoundRow, readFoundTile } from "./found.ts";
 import { PAGE_TYPE } from "./song.ts";
 import type { Found, Page } from "./types.ts";
@@ -13,7 +24,6 @@ export type Shelf = {
   found: Found[];
 };
 
-const HEAD = ["header", "musicCarouselShelfBasicHeaderRenderer"];
 const GRID_HEAD = ["header", "gridHeaderRenderer"];
 
 /** Null for a section that lists no music; "unreadable" for one whose items have a form we do not know. */
@@ -21,7 +31,7 @@ export function readShelf(section: unknown): Shelf | null | "unreadable" {
   const grid = part(section, "gridRenderer");
   const shelf = grid ?? part(section, "musicCarouselShelfRenderer");
   if (!shelf) return null;
-  const head = part(shelf, ...(grid ? GRID_HEAD : HEAD));
+  const head = part(shelf, ...(grid ? GRID_HEAD : SHELF_HEAD));
   const title = runsText(part(head, "title"));
   const items = [...list(shelf, "items"), ...list(shelf, "contents")];
   if (!title || !items.length) return "unreadable";

@@ -1,5 +1,5 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { AlbumInfo, Artist } from "../youtube/types.ts";
 import { withoutLike } from "./without-like.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
@@ -28,12 +28,12 @@ type Known = {
 export class Artists {
   #known = new Map<string, Known>();
   #youtube: YouTubeMusic;
-  #shelf: Shelf<StoredArtist>;
+  #shelf: RecordShelf<StoredArtist>;
   #now: () => number;
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#shelf = new Shelf(store, `${accountKey}/artist/`, 2);
+    this.#shelf = new RecordShelf(store, `${accountKey}/artist/`, 2);
     this.#now = now;
   }
 

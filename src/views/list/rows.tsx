@@ -162,7 +162,7 @@ function Row({ row, index, top, view, isLarge, isSaving, mark }: RowProps) {
     dragging.start(event, { songs: entries.map((entry) => entry.song), queuePlace: null, from });
   };
   const artist = (
-    <CutLinks title={namesOf(song.artists)} kind="artist">
+    <CutLinks title={namesOf(song.artists)} look="artist">
       <ArtistLinks artists={song.artists} />
     </CutLinks>
   );
@@ -220,7 +220,7 @@ function Row({ row, index, top, view, isLarge, isSaving, mark }: RowProps) {
         )}
       </span>
       {!isLarge && artist}
-      <CutLinks title={song.album?.name ?? ""} kind="album">
+      <CutLinks title={song.album?.name ?? ""} look="album">
         {song.album && <AlbumLink album={song.album} />}
       </CutLinks>
       <Year albumId={song.album?.id ?? null} />

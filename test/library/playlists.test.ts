@@ -74,6 +74,58 @@ test("a playlist put into an old list is not lost to a reading that does not nam
   assert.equal(playlists.list.value?.[0]?.id, "PLmade");
 });
 
+/** Changes the list of playlists while it is read again, and gives what it shows after the answer. */
+async function changedDuringReading(change: (playlists: Playlists, browser: Browser) => Promise<void>) {
+  const browser = new Browser();
+  const playlists = browser.start();
+  await playlists.openList();
+  const { call } = browser.youtube;
+  const { answer } = browser.youtube.holdAnswers();
+  const reading = playlists.readList();
+  await new Promise(setImmediate);
+  browser.youtube.call = call;
+  await change(playlists, browser);
+  answer();
+  await reading;
+  return playlists.list.value ?? [];
+}
+
+test("a playlist put into the list while it is read stays there after an answer without it", async () => {
+  const made = { id: "PLmade", title: "Made just now", cover: null, songCount: 0 };
+  const list = await changedDuringReading((playlists) => playlists.addToList(made));
+  assert.deepEqual(list[0], made);
+});
+
+test("a playlist removed from the list while it is read stays away after an answer that still has it", async () => {
+  const [first, second] = new Browser().youtube.music.playlists;
+  assert.ok(first && second);
+  const list = await changedDuringReading((playlists) => playlists.removeFromList(first.id));
+  assert.equal(list[0]?.id, second.id);
+});
+
+test("a playlist renamed while the list is read keeps its new name after an answer with the old one", async () => {
+  const list = await changedDuringReading(async (playlists, { youtube }) => {
+    const playlist = youtube.music.playlists[0] ?? assert.fail("the library has a playlist");
+    const { title } = playlist;
+    playlist.title = "Renamed just now";
+    await playlists.open(playlist.id);
+    playlist.title = title;
+  });
+  assert.equal(list[0]?.title, "Renamed just now");
+});
+
+test("a deleted playlist leaves no copy of its songs behind", async () => {
+  const browser = new Browser();
+  const playlists = browser.start();
+  const id = browser.youtube.music.playlists[3]?.id ?? assert.fail("the library has four playlists");
+  const key = `account/playlist/${id}`;
+  await playlists.openList();
+  await playlists.open(id);
+  assert.deepEqual(Object.keys(await browser.store.get([key])), [key]);
+  await playlists.removeFromList(id);
+  assert.deepEqual(await browser.store.get([key]), {});
+});
+
 test("a new playlist does not stand for the whole list when that was never read", async () => {
   const playlists = new Browser().start();
   await playlists.addToList({ id: "PLmade", title: "Made just now", cover: null, songCount: 0 });

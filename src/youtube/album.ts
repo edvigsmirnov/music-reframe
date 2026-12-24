@@ -1,12 +1,11 @@
-import { findPart, list, need, part, picture, runsText, text } from "./answer.ts";
+import { findPart, headSection, list, need, needPage, part, picture, runsText, songSections, text } from "./answer.ts";
 import { RECORDING, readArtists, readEntry, VIDEO_TYPE } from "./song.ts";
 import type { Album, Song } from "./types.ts";
 
-const COLUMNS = ["contents", "twoColumnBrowseResultsRenderer"];
-
 function readRows(answer: unknown): unknown[] {
-  const sections = list(answer, ...COLUMNS, "secondaryContents", "sectionListRenderer", "contents");
-  const shelf = sections.map((section) => part(section, "musicShelfRenderer")).find(Boolean);
+  const shelf = songSections(answer)
+    .map((section) => part(section, "musicShelfRenderer"))
+    .find(Boolean);
   return list(need(shelf, "the songs of an album"), "contents");
 }
 
@@ -31,8 +30,8 @@ export function withRecordings(album: Album, recordings: Song[]): Album {
 }
 
 export function readAlbum(answer: unknown, id: string): Album {
-  const top = list(answer, ...COLUMNS, "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents")[0];
-  const head = need(part(top, "musicResponsiveHeaderRenderer"), "the head of an album");
+  needPage(answer, "an album");
+  const head = need(part(headSection(answer), "musicResponsiveHeaderRenderer"), "the head of an album");
   // The line below the name reads "Album • 2019".
   const facts = list(head, "subtitle", "runs").map((run) => text(run, "text") ?? "");
   const album = {

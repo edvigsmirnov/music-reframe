@@ -4,7 +4,7 @@ import type { RequestPath } from "../shared/messages.ts";
 import { readAccount } from "../youtube/account.ts";
 import { readBrowseId } from "../youtube/address.ts";
 import { namesVideos, readAlbum, withRecordings } from "../youtube/album.ts";
-import { RefusedRequest, refusalIn, UnreadableAnswer } from "../youtube/answer.ts";
+import { MissingPage, RefusedRequest, refusalIn, UnreadableAnswer } from "../youtube/answer.ts";
 import { readArtist, readReleases } from "../youtube/artist.ts";
 import {
   addition,
@@ -61,10 +61,16 @@ import type {
   Song,
 } from "../youtube/types.ts";
 
-/** Why something could not be read: YouTube changed the form of its answers, or no answer came. */
-export type Problem = "changed" | "unreachable";
+/**
+ * Why something could not be read: YouTube Music does not have it, or changed the form of its answers. "unreachable" is
+ * for everything else: no answer came, or YouTube Music refused to give one.
+ */
+export type Problem = "missing" | "changed" | "unreachable";
 
-export const problemOf = (error: unknown): Problem => (error instanceof UnreadableAnswer ? "changed" : "unreachable");
+export function problemOf(error: unknown): Problem {
+  if (error instanceof MissingPage || (error instanceof RefusedRequest && error.code === 404)) return "missing";
+  return error instanceof UnreadableAnswer ? "changed" : "unreachable";
+}
 
 const LIKE_PATHS = { like: "/like/like", dislike: "/like/dislike", none: "/like/removelike" } as const;
 /** Asks for songs without videos in between, as the page's own radios do. */

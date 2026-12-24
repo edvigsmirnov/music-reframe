@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { setRepeatOne, setUpcoming, startSongs } from "../../src/link/queue.ts";
+import { pageQueue, setRepeatOne, setUpcoming, startSongs } from "../../src/link/queue.ts";
 
 type Item = { playlistPanelVideoRenderer: { videoId: string } };
 
@@ -8,11 +8,16 @@ type Item = { playlistPanelVideoRenderer: { videoId: string } };
 class PretendPage {
   queue = { items: [] as Item[], selectedItemIndex: -1, nextQueueItemId: 1 };
   repeatMode = "NONE";
+  /** Songs YouTube does not have: the real one answers a request that names one with error 404. */
+  readonly missing = new Set<string>();
+  /** The code of the error that answers the next request. */
+  nextError: number | null = null;
   readonly #answers = new Map<string, () => void>();
 
   querySelector(selector: string) {
     if (selector === "ytmusic-app") return { networkManager: { fetch: this.#fetch } };
-    return { queue: { store: { store: { getState: () => ({ queue: this.queue }), dispatch: this.#dispatch } } } };
+    const getState = () => ({ queue: { ...this.queue, repeatMode: this.repeatMode } });
+    return { queue: { store: { store: { getState, dispatch: this.#dispatch } } } };
   }
 
   get ids() {
@@ -30,7 +35,10 @@ class PretendPage {
   }
 
   #fetch = (_path: string, { videoIds }: { videoIds: string[] }) =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
+      const code = this.nextError ?? (videoIds.some((id) => this.missing.has(id)) ? 404 : null);
+      this.nextError = null;
+      if (code) return reject({ error: { code } });
       const queueDatas = videoIds.map((videoId) => ({ content: { playlistPanelVideoRenderer: { videoId } } }));
       this.#answers.set(videoIds[0] ?? "", () => resolve({ queueDatas }));
     });
@@ -77,6 +85,46 @@ test("the last change of what comes next stands although an earlier one is answe
   assert.deepEqual(page.ids.slice(page.queue.selectedItemIndex), [playing, "new next"]);
 });
 
+/** Starts a song and waits until it plays. */
+async function play(videoId: string) {
+  const started = startSongs({ videoIds: [videoId] });
+  await new Promise(setImmediate);
+  page.answer(videoId);
+  await started;
+}
+
+test("a song YouTube does not have is left out and the songs around it play", async () => {
+  page.missing.add("removed");
+  const started = startSongs({ videoIds: ["before it", "removed", "after it"] });
+  await new Promise(setImmediate);
+  page.answer("before it");
+  page.answer("after it");
+  await started;
+  assert.deepEqual(page.ids.slice(page.queue.selectedItemIndex), ["before it", "after it"]);
+});
+
+test("a chosen song YouTube does not have fails, and no other song plays in its place", async () => {
+  await play("playing on");
+  page.missing.add("removed too");
+  const started = startSongs({ videoIds: ["removed too", "the one after it"] });
+  const failed = assert.rejects(started, /cannot play this song/);
+  await new Promise(setImmediate);
+  page.answer("the one after it");
+  await failed;
+  assert.equal(page.playingId, "playing on");
+});
+
+test("a failed request leaves what comes next as it was", async () => {
+  await play("still playing");
+  const set = setUpcoming({ playing: "still playing", videoIds: ["next"] });
+  await new Promise(setImmediate);
+  page.answer("next");
+  await set;
+  page.nextError = 500;
+  await assert.rejects(setUpcoming({ playing: "still playing", videoIds: ["next", "another"] }), /error 500/);
+  assert.deepEqual(page.ids.slice(page.queue.selectedItemIndex), ["still playing", "next"]);
+});
+
 test("repeating one song is switched in the page's own queue", async () => {
   await setRepeatOne(true);
   assert.equal(page.repeatMode, "ONE");
@@ -93,4 +141,11 @@ test("a change of what comes next waits for the song that is being started", asy
   await started;
   assert.equal(await changed, true);
   assert.deepEqual(page.ids.slice(page.queue.selectedItemIndex), ["chosen", "added next"]);
+});
+
+test("the page's queue is told with the place of its playing song and what it repeats", async () => {
+  await setRepeatOne(true);
+  const { items, index, repeatMode } = await pageQueue();
+  assert.deepEqual(JSON.parse(items), page.queue.items);
+  assert.deepEqual([index, repeatMode], [page.queue.selectedItemIndex, "ONE"]);
 });

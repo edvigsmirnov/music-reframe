@@ -1,10 +1,10 @@
-import { effect, type Signal, signal } from "@preact/signals";
+import { batch, effect, type Signal, signal } from "@preact/signals";
 import type { SongPart } from "../library/song-details.ts";
 import type { BlockChoice } from "../rules/blocks.ts";
 import { LIKED_MUSIC } from "../rules/places.ts";
 import type { PlaylistOrder } from "../rules/playlist-order.ts";
 import type { ShuffleKind } from "../rules/shuffle.ts";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 
 export const TEXT_SCALES = [0.8, 0.9, 1, 1.1, 1.2, 1.35];
 
@@ -60,9 +60,11 @@ const DEFAULTS: SettingValues = {
 
 export type Settings = { readonly [Name in keyof SettingValues]: Signal<SettingValues[Name]> };
 
+const settingsIn = (store: RecordStore) => new RecordShelf<unknown>(store, "setting/", 1);
+
 /** Loads the settings; each change of a signal is stored. */
 export async function openSettings(store: RecordStore): Promise<Settings> {
-  const shelf = new Shelf<unknown>(store, "setting/", 1);
+  const shelf = settingsIn(store);
   const stored = await shelf.readMany(Object.keys(DEFAULTS));
   const settings = Object.entries(DEFAULTS).map(([name, usual]) => {
     const setting = signal(stored.has(name) ? stored.get(name) : usual);
@@ -75,6 +77,24 @@ export async function openSettings(store: RecordStore): Promise<Settings> {
     return [name, setting];
   });
   return Object.fromEntries(settings) as Settings;
+}
+
+/**
+ * Takes over what other tabs stored meanwhile. A tab stores a list as a whole, so without this its next change would
+ * undo theirs. A setting changed here while the stored ones are read stays.
+ */
+export async function readSettingsAgain(settings: Settings, store: RecordStore): Promise<void> {
+  const before = Object.entries(settings).map(([name, setting]) => {
+    return { name, setting: setting as Signal<unknown>, value: setting.peek() as unknown };
+  });
+  const stored = await settingsIn(store).readMany(before.map(({ name }) => name));
+  batch(() => {
+    for (const { name, setting, value } of before) {
+      if (!stored.has(name) || setting.peek() !== value) continue;
+      const storedValue = stored.get(name);
+      if (JSON.stringify(storedValue) !== JSON.stringify(value)) setting.value = storedValue;
+    }
+  });
 }
 
 export function toggled<Item>(items: readonly Item[], item: Item): Item[] {

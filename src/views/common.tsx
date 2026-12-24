@@ -9,14 +9,15 @@ type IconButtonProps = {
   isDisabled?: boolean;
   /** For a button that switches something on and off. */
   isOn?: boolean;
-  kind?: string;
+  /** A class of the style sheet. */
+  look?: string;
 };
 
-export function IconButton({ icon, label, onClick, isDisabled, isOn, kind = "" }: IconButtonProps) {
+export function IconButton({ icon, label, onClick, isDisabled, isOn, look = "" }: IconButtonProps) {
   return (
     <button
       type="button"
-      class={`icon ${kind} ${isOn ? "on" : ""}`}
+      class={`icon ${look} ${isOn ? "on" : ""}`}
       title={label}
       aria-label={label.replace(/ \([^)]*\)$/, "")}
       aria-pressed={isOn}
@@ -29,18 +30,18 @@ export function IconButton({ icon, label, onClick, isDisabled, isOn, kind = "" }
 }
 
 export function Cover({ address, isRound = false }: { address: string | null; isRound?: boolean }) {
-  const kind = isRound ? "cover round" : "cover";
+  const look = isRound ? "cover round" : "cover";
   return address ? (
-    <img class={kind} src={address} alt="" loading="lazy" decoding="async" draggable={false} />
+    <img class={look} src={address} alt="" loading="lazy" decoding="async" draggable={false} />
   ) : (
-    <span class={kind} />
+    <span class={look} />
   );
 }
 
-/** Text on one line that is cut at the end; the whole text shows on hover. */
-export function Cut({ text, kind = "" }: { text: string; kind?: string }) {
+/** Text on one line that is cut at the end; the whole text shows on hover. `look` is a class of the style sheet. */
+export function Cut({ text, look = "" }: { text: string; look?: string }) {
   return (
-    <span class={`cut ${kind}`} title={text}>
+    <span class={`cut ${look}`} title={text}>
       {text}
     </span>
   );

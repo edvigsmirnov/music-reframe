@@ -25,8 +25,7 @@ async function setUp() {
   make("B", 5, 8);
   const music = new YouTubeMusic(youtube);
   const store = new MemoryStore();
-  const playlists = new Playlists(music, store, "account");
-  const likes = new Likes(music, playlists);
+  const browser = new BrowserLocks();
   let nowMs = 0;
   const clock = {
     now: () => nowMs,
@@ -34,20 +33,19 @@ async function setUp() {
       nowMs += ms;
     },
   };
-  const edits = new Edits({
-    ...{
-      youtube: music,
-      playlists,
-      likes,
-      store,
-      accountKey: "account",
-      clock,
-      locks: new BrowserLocks().openTab().locks,
-    },
-    askAccount: async () => (youtube.isSignedIn ? "account" : null),
-    onStop: () => {},
-    onSongsLeftOut: () => {},
-  });
+  const openTab = () => {
+    const playlists = new Playlists(music, store, "account");
+    const likes = new Likes(music, playlists);
+    const { locks } = browser.openTab();
+    const edits = new Edits({
+      ...{ youtube: music, playlists, likes, store, accountKey: "account", clock, locks },
+      askAccount: async () => (youtube.isSignedIn ? "account" : null),
+      onStop: () => {},
+      onLeftOut: () => {},
+    });
+    return { playlists, likes, edits };
+  };
+  const { playlists, likes, edits } = openTab();
   const messages = new Messages();
   const right = new RightSide();
   const lists = { isOpen: ({ id }: { id: string }) => id === "A" };
@@ -68,7 +66,7 @@ async function setUp() {
     await settled();
   };
   const said = () => messages.current.value;
-  return { youtube, store, edits, editing, right, rows, real, settled, press, said };
+  return { youtube, store, openTab, edits, editing, right, rows, real, settled, press, said };
 }
 
 test("adding counts the songs that are there already, and offers undo and a look", async () => {
@@ -445,6 +443,50 @@ test("a change the browser cannot store is not made, and a message says so", asy
   await editing.remove({ playlistId: "A", entries: rows("A").slice(0, 1) });
   assert.equal(said()?.text, "The browser could not store the change, so it was not made.");
   assert.equal(rows("A").length, 5);
+});
+
+test("a song is not moved instead when the browser cannot store that, and a message says so", async () => {
+  const { store, editing, rows, real, settled, press, said } = await setUp();
+  const [first] = rows("A");
+  assert.ok(first, "List A has a song");
+  await editing.add([first.song], "B", null, { playlistId: "A", entries: [first] });
+  await settled();
+  store.set = () => Promise.reject(new Error("the disk is full"));
+  await press("Move instead");
+  assert.equal(said()?.text, "The browser could not store the change, so it was not made.");
+  assert.deepEqual([real("A")?.length, real("B")], [5, [5, 6, 7, 0]]);
+});
+
+test("Undo pressed twice brings a removed song back once", async () => {
+  const { youtube, editing, rows, real, settled, said } = await setUp();
+  await editing.remove({ playlistId: "A", entries: rows("A").slice(1, 2) });
+  await settled();
+  const undo = said()?.buttons.find(({ label }) => label === "Undo");
+  assert.ok(undo, "the message has the button");
+  undo.run();
+  undo.run();
+  await youtube.settled();
+  await settled();
+  assert.deepEqual(real("A"), [0, 1, 2, 3, 4]);
+});
+
+test("an edit another tab finishes at the moment is not undone, and a message says so", async () => {
+  const { youtube, openTab, editing, rows, real, settled, said } = await setUp();
+  youtube.isSignedIn = false;
+  await editing.remove({ playlistId: "A", entries: rows("A").slice(1, 2) });
+  await settled();
+  youtube.isSignedIn = true;
+  const [removal] = editing.history.value;
+  assert.ok(removal, "the removal stands in the history");
+  const other = openTab();
+  await other.edits.load();
+  const { answer } = youtube.holdAnswers();
+  await other.edits.finish(removal.edit);
+  await editing.undo(removal.edit);
+  assert.match(said()?.text ?? "", /^Another tab is saving this change/);
+  answer();
+  assert.equal((await other.edits.finished(removal.edit)).state, "done");
+  assert.deepEqual(real("A"), [0, 2, 3, 4]);
 });
 
 test("a saved sorting gives the playlist the order of the rows", async () => {

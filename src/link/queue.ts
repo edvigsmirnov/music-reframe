@@ -1,8 +1,14 @@
+import type { PageQueue } from "../shared/messages.ts";
 import { requestQueueItems } from "./requests.ts";
 import { whenReady } from "./when-ready.ts";
 
 type Item = Record<string, unknown>;
-type Queue = { items: Item[]; selectedItemIndex: number; nextQueueItemId: number };
+type Queue = {
+  items: Item[];
+  selectedItemIndex: number;
+  nextQueueItemId: number;
+  repeatMode: PageQueue["repeatMode"];
+};
 type Store = {
   getState(): { queue: Queue; player?: { captionsAvailable?: boolean } };
   dispatch(action: { type: string; payload: unknown }): void;
@@ -17,6 +23,8 @@ const pageStore = () =>
 
 /** The page's items for songs, kept so a song played again needs no request. */
 const knownItems = new Map<string, Item>();
+/** The ids of songs YouTube does not have, for example because they were removed. */
+const missingSongs = new Set<string>();
 
 /** True while we change the queue ourselves, so the change is not told as the page's own. */
 let isOurChange = false;
@@ -28,17 +36,29 @@ function videoIdOf(item: Item | undefined): string | undefined {
 
 const playingId = ({ items, selectedItemIndex }: Queue) => videoIdOf(items[selectedItemIndex]);
 
+/** Asks for the items of these songs. One song YouTube does not have spoils the answer for all, so halves are asked for then. */
+async function learnItems(videoIds: string[]): Promise<void> {
+  const items = await requestQueueItems(videoIds);
+  if (!items) {
+    if (videoIds.length === 1) {
+      for (const id of videoIds) missingSongs.add(id);
+      return;
+    }
+    const middle = Math.ceil(videoIds.length / 2);
+    await Promise.all([learnItems(videoIds.slice(0, middle)), learnItems(videoIds.slice(middle))]);
+    return;
+  }
+  // The answer can name another version of a song, so its place in the answer counts when it is complete.
+  for (const [index, item] of items.entries()) {
+    const id = items.length === videoIds.length ? videoIds[index] : videoIdOf(item);
+    if (id) knownItems.set(id, item);
+  }
+}
+
 /** The items in the order of the ids; songs YouTube has no item for are left out. */
 async function itemsOf(videoIds: string[]): Promise<Item[]> {
-  const unknown = [...new Set(videoIds)].filter((id) => !knownItems.has(id));
-  if (unknown.length) {
-    // The answer can name another version of a song, so its place in the answer counts when it is complete.
-    const items = await requestQueueItems(unknown);
-    for (const [index, item] of items.entries()) {
-      const id = items.length === unknown.length ? unknown[index] : videoIdOf(item);
-      if (id) knownItems.set(id, item);
-    }
-  }
+  const unknown = [...new Set(videoIds)].filter((id) => !knownItems.has(id) && !missingSongs.has(id));
+  if (unknown.length) await learnItems(unknown);
   // Copies, since the page writes an id of its own into each item.
   const known = videoIds.map((id) => knownItems.get(id)).filter((item) => item !== undefined);
   return known.map((item) => structuredClone(item));
@@ -76,7 +96,9 @@ async function start({ videoIds }: { videoIds: string[] }): Promise<null> {
   const store = await pageStore();
   const items = await itemsOf(videoIds);
   if (turn !== lastStart) return null;
-  if (!items.length) throw new Error("YouTube Music cannot play these songs");
+  const [chosen] = videoIds;
+  // Without its item the song after it would play in its place.
+  if (!chosen || !knownItems.has(chosen)) throw new Error("YouTube Music cannot play this song");
   change(() => {
     const isEmpty = store.getState().queue.items.length === 0;
     replaceUpcoming(store, items);
@@ -110,9 +132,9 @@ export async function captionsWatch(): Promise<() => boolean> {
   return () => store.getState().player?.captionsAvailable === true;
 }
 
-export async function pageQueue(): Promise<{ items: string; index: number }> {
-  const { items, selectedItemIndex } = (await pageStore()).getState().queue;
-  return { items: JSON.stringify(items), index: selectedItemIndex };
+export async function pageQueue(): Promise<PageQueue> {
+  const { items, selectedItemIndex, repeatMode } = (await pageStore()).getState().queue;
+  return { items: JSON.stringify(items), index: selectedItemIndex, repeatMode };
 }
 
 /** Shows the page's own player bar, which the page opens only for songs started by its own links. */

@@ -32,7 +32,7 @@ const artistRuns = ({ artists }: { artists: DemoArtist[] }) =>
 
 const songCount = (count: number) => `${count.toLocaleString("en")} ${count === 1 ? "song" : "songs"}`;
 
-const column = (text: object) => ({ musicResponsiveListItemFlexColumnRenderer: { text } });
+export const column = (text: object) => ({ musicResponsiveListItemFlexColumnRenderer: { text } });
 
 export function songRow({ id, song }: { id: string; song: DemoSong }) {
   return {

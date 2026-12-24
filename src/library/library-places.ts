@@ -1,6 +1,6 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { type GroupSection, LIBRARY_PAGES } from "../rules/places.ts";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { FoundPlace } from "../youtube/types.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
@@ -28,12 +28,12 @@ type Known = {
 export class LibraryPlaces {
   #known = new Map<GroupSection, Known>();
   #youtube: YouTubeMusic;
-  #shelf: Shelf<StoredSection>;
+  #shelf: RecordShelf<StoredSection>;
   #now: () => number;
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#shelf = new Shelf(store, `${accountKey}/library/`, 1);
+    this.#shelf = new RecordShelf(store, `${accountKey}/library/`, 1);
     this.#now = now;
   }
 

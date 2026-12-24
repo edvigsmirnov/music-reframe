@@ -1,6 +1,8 @@
 import {
+  headSection,
   list,
   need,
+  needPage,
   nextToken,
   pageSections,
   part,
@@ -8,6 +10,7 @@ import {
   readCount,
   runsText,
   showsMessage,
+  songSections,
   text,
 } from "./answer.ts";
 import { readEntry } from "./song.ts";
@@ -25,12 +28,12 @@ export type PlaylistStart = {
   songs: Page<Entry>;
 };
 
-const COLUMNS = ["contents", "twoColumnBrowseResultsRenderer"];
 const PRIVACIES: readonly string[] = ["PRIVATE", "UNLISTED", "PUBLIC"] satisfies Privacy[];
 
 /** The first part of a playlist, with what its head says. */
 export function readPlaylist(answer: unknown): PlaylistStart {
-  const top = list(answer, ...COLUMNS, "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents")[0];
+  needPage(answer, "a playlist");
+  const top = headSection(answer);
   const editable = part(top, "musicEditablePlaylistDetailHeaderRenderer");
   const head = need(
     part(editable ?? top, ...(editable ? ["header"] : []), "musicResponsiveHeaderRenderer"),
@@ -57,7 +60,7 @@ function readSongCount(head: unknown): number | null {
 
 /** The first songs alone, since the playlist of an album comes without a head. */
 export function readPlaylistSongs(answer: unknown): Page<Entry> {
-  const sections = list(answer, ...COLUMNS, "secondaryContents", "sectionListRenderer", "contents");
+  const sections = songSections(answer);
   const shelf = sections.map((section) => part(section, "musicPlaylistShelfRenderer")).find(Boolean);
   // An empty playlist has a message in place of the songs.
   if (!shelf && sections.some(showsMessage)) return { items: [], next: null };

@@ -5,7 +5,7 @@ import { saveFile } from "./save-file.ts";
 import { isPageWindowOpen, placeVideo, type Screen } from "./screen.ts";
 import { type App, createApp } from "./state/app.ts";
 import { pressKey } from "./state/keys.ts";
-import type { Settings } from "./state/settings.ts";
+import { readSettingsAgain, type Settings } from "./state/settings.ts";
 import type { RecordStore } from "./storage/storage.ts";
 import { texts } from "./texts/en.ts";
 import { AppView } from "./views/app.tsx";
@@ -30,12 +30,21 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
     if (app) return app.followAddress();
     try {
       const link = await connect();
-      app = await createApp({ link, store, settings, history: browserHistory, placeVideo, saveFile, showNormalPage });
-      render(<AppView app={app} />, screen.root);
+      const made = await createApp({
+        link,
+        store,
+        settings,
+        history: browserHistory,
+        placeVideo,
+        saveFile,
+        showNormalPage,
+      });
+      render(<AppView app={made} />, screen.root);
+      app = made;
       if (app.isSignedIn) keepReleasesFresh(app);
     } catch (error) {
       // The normal page always works, whatever is wrong with ours.
-      screen.show(false);
+      showNormalPage();
       screen.sayOnPage(texts.startFailed);
       console.error("Music ReFrame could not start:", error);
     }
@@ -67,6 +76,9 @@ export async function run({ screen, settings, store, connect }: Parts): Promise<
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && app?.isSignedIn) app.edits.load();
   });
+
+  // The user can have changed settings in another tab or window; before a click here the focus comes back.
+  addEventListener("focus", () => readSettingsAgain(settings, store));
 
   if (settings.startPage.value === "normal") showNormalPage();
   else await showOurs();

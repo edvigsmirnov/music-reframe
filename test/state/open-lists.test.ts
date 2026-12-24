@@ -107,3 +107,14 @@ test("opening a list after going back ends the way forward", () => {
   assert.equal(shown(), "three");
   assert.deepEqual([lists.canGoBack.value, lists.canGoForward.value], [true, false]);
 });
+
+test("a list opened again after going back starts as a fresh view", () => {
+  const { lists, shown } = setUp("/playlist?list=one");
+  lists.start(null);
+  lists.open(playlist("two"));
+  const before = lists.view.value;
+  lists.back();
+  lists.open(playlist("two"));
+  assert.equal(shown(), "two");
+  assert.notEqual(lists.view.value, before);
+});

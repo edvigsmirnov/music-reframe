@@ -101,7 +101,7 @@ export function Waiting({ problem, retry }: { problem: Problem | null; retry: ()
   if (!problem) return <Empty>{texts.loading}…</Empty>;
   return (
     <Empty>
-      <p>{problem === "changed" ? texts.detailChanged : texts.detailUnreachable}</p>
+      <p>{texts.detailProblems[problem]}</p>
       <button type="button" class="pill" onClick={retry}>
         {texts.tryAgain}
       </button>

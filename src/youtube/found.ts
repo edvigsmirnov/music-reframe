@@ -52,6 +52,12 @@ export function keepFound(rows: ReadRow[], what: string): Found[] {
   return rows.filter((row) => row !== null && row !== "unreadable");
 }
 
+/**
+ * Album covers come from this server and pictures of videos from ytimg.com, so a recording shows by its cover when the
+ * answer does not name its type.
+ */
+const isAlbumCover = (cover: string | null) => /^(https?:)?\/\/[\w.-]+\.googleusercontent\.com\//.test(cover ?? "");
+
 /** `saysKind`: the line starts with the kind. */
 function readFound({ title, endpoint, line, columns, cover, playButton }: Row, saysKind: boolean): ReadRow {
   const parts = splitLine(line);
@@ -61,17 +67,22 @@ function readFound({ title, endpoint, line, columns, cover, playButton }: Row, s
     const videoId = need(text(watch, "videoId"), "the id of a found song");
     const type = text(watch, ...VIDEO_TYPE);
     if (type === EPISODE) return null;
+    const seconds = readSeconds(lineText(parts.slice(-1)));
     const song: Song = {
       videoId,
       title,
       artists: readArtists(rest[0] ?? []),
       album: readAlbumName(columns),
-      seconds: readSeconds(lineText(parts.slice(-1))),
+      seconds,
       cover,
       like: "none",
       isAvailable: true,
     };
-    return { kind: type === RECORDING ? "song" : "video", song, facts: lineText(rest) };
+    return {
+      kind: type === RECORDING || isAlbumCover(cover) ? "song" : "video",
+      song,
+      facts: lineText(seconds === null ? rest : rest.slice(0, -1)),
+    };
   }
   const browse = part(endpoint, "browseEndpoint");
   const id = text(browse, "browseId");
@@ -168,4 +179,19 @@ export function readFoundCard(card: unknown): ReadRow {
     },
     true,
   );
+}
+
+/** The results YouTube Music shows below the best one, in the same card. */
+export function readRowsOfCard(card: unknown, best: ReadRow): ReadRow[] {
+  const rows = list(card, "contents").filter((item) => part(item, "musicResponsiveListItemRenderer"));
+  if (best === null || best === "unreadable" || best.kind !== "artist")
+    return rows.map((row) => readFoundRow(row, false));
+  // Below an artist the rows name their kind, and leave out the artist.
+  const artists = [{ id: best.item.id, name: best.item.name }];
+  return rows.map((row) => {
+    const found = readFoundRow(row, true);
+    if (found === null || found === "unreadable") return found;
+    if (found.kind === "album") return { ...found, album: { ...found.album, artists } };
+    return "song" in found ? { ...found, song: { ...found.song, artists } } : found;
+  });
 }

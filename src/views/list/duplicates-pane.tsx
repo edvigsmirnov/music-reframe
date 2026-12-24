@@ -1,5 +1,4 @@
 import { useSignalEffect } from "@preact/signals";
-import { useLayoutEffect, useRef } from "preact/hooks";
 import { clock } from "../../rules/clock.ts";
 import type { Copy } from "../../rules/duplicates.ts";
 import { ACROSS_ALL, INSIDE_EACH } from "../../rules/places.ts";
@@ -12,6 +11,7 @@ import { useMenus } from "../menus.ts";
 import { focusRow, PlayButton } from "../small-rows.tsx";
 import { Head, RowSizeButton } from "./list-head.tsx";
 import { LoadingRows, Unreadable } from "./list-states.tsx";
+import { PageRows } from "./page-rows.tsx";
 
 /** Songs that stand more than once, with ticks at the rows to remove. */
 export function DuplicatesPane({ view }: { view: DuplicatesView }) {
@@ -116,26 +116,12 @@ function DuplicatesBody({ view }: { view: DuplicatesView }) {
 }
 
 function Groups({ view }: { view: DuplicatesView }) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = view.scrollTop;
-  }, []);
   return (
-    <div
-      class="rows copy-groups"
-      data-rows
-      tabIndex={-1}
-      ref={box}
-      role="group"
-      aria-label={texts.duplicates}
-      onScroll={(event) => {
-        view.scrollTop = event.currentTarget.scrollTop;
-      }}
-    >
+    <PageRows view={view} label={texts.duplicates} look="copy-groups">
       {view.groups.value.map((group) => (
         <Group key={group.key} group={group} hasPlaylist={!view.playlistId} />
       ))}
-    </div>
+    </PageRows>
   );
 }
 

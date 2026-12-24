@@ -92,6 +92,7 @@ export class DuplicatesView {
   #isChecking = signal(false);
   #readOne: (id: string) => Promise<void>;
   #running: Promise<void> | undefined;
+  #readingAgain: Promise<void> | undefined;
   /** The playlists read since the opening. */
   #checkedIds = signal<ReadonlySet<string>>(new Set());
   /** Those and the ones that could not be read. */
@@ -163,8 +164,16 @@ export class DuplicatesView {
 
   /** Reads the playlists again, whatever the age of their copies. */
   readAgain(): Promise<void> {
-    const { playlists } = this.#parts;
-    return this.#run(playlists.readList(), "read");
+    this.#readingAgain ??= this.#readAllAgain().finally(() => {
+      this.#readingAgain = undefined;
+    });
+    return this.#readingAgain;
+  }
+
+  async #readAllAgain() {
+    // The reading of an opening takes fresh copies as they are, so it does not count.
+    while (this.#running) await this.#running;
+    await this.#run(this.#parts.playlists.readList(), "read");
   }
 
   /** Reads the playlists of the copies once more, one at a time; to be called again when more copies came up. */

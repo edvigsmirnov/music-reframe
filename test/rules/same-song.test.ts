@@ -14,6 +14,13 @@ const sameTitles: [title: string, version: string][] = [
   ["Without Me", "Without Me (with Halsey)"],
   ["Pyat Minut", "Pyat' Minut"],
   ["Jóga", "Joga (Official Music Video)"],
+  ["Hey Jude", "Hey Jude - Remastered 2015"],
+  ["Hey Jude", "Hey Jude - 50th Anniversary Edition / Remastered"],
+  ["Hey Jude", "Hey Jude - US Stereo Version"],
+  ["Hey Jude", "Hey Jude - Radio Edit - Remastered"],
+  ["Symphony No. 5 - I. Allegro con brio", "Symphony No. 5 - I. Allegro con brio - Remastered"],
+  ["Let It Go", 'Let It Go - From "Frozen"/Soundtrack Version'],
+  ["Skyfall", "Skyfall - From the Original Motion Picture Soundtrack"],
 ];
 for (const [title, version] of sameTitles) {
   test(`“${version}” is a version of “${title}”`, () => {
@@ -35,6 +42,9 @@ const differentTitles: [title: string, other: string][] = [
   ["Stay", "Stay With Me"],
   ["Dancing", "Dancing with Myself"],
   ["Группа крови", "Звезда по имени Солнце"],
+  ["Symphony No. 5 - I. Allegro con brio - Remastered", "Symphony No. 5 - II. Andante con moto - Remastered"],
+  ["The Buggles - Video Killed The Radio Star", "The Buggles - Audio Dream"],
+  ["Laufey - From The Start", "Laufey - Clean Air"],
 ];
 for (const [title, other] of differentTitles) {
   test(`“${other}” is another song than “${title}”`, () => {

@@ -38,9 +38,15 @@ export class QueueActions {
 
   /** Adds all songs of a list, which are read first when they are not known yet. */
   async addPlace(place: MusicPlace, where: "next" | "end"): Promise<void> {
-    const list = this.#parts.songLists.of(place);
+    const { songLists, messages } = this.#parts;
+    const list = songLists.of(place);
     await list.open();
-    await this.add(list.content.value.playlist?.entries.map(({ song }) => song) ?? [], where);
+    const { playlist, isComplete } = list.content.value;
+    if (!playlist || !isComplete) return messages.say(texts.songsUnread);
+    await this.add(
+      playlist.entries.map(({ song }) => song),
+      where,
+    );
   }
 
   async clear(): Promise<void> {
@@ -73,8 +79,10 @@ export class QueueActions {
 
   async #startRadio(title: string, findStart: () => Promise<RadioStart | null>, fromVideoId?: string) {
     const { player, youtube, messages } = this.#parts;
+    const isStillWanted = player.claimStart();
     try {
       const start = await findStart();
+      if (!isStillWanted()) return;
       if (!start) return messages.say(texts.noRadio(title));
       await player.playRadio(new Radio(youtube, start), { title: texts.radioOf(title), place: null }, fromVideoId);
       if (fromVideoId && player.song.value?.videoId === fromVideoId) messages.say(texts.radioFollows(title));

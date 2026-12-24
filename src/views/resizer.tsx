@@ -33,17 +33,22 @@ export function QueueResizer({ height }: { height: Signal<number | null> }) {
     const most = column.height - MIN_DETAILS_HEIGHT_PX;
     height.value = Math.round(Math.max(MIN_QUEUE_HEIGHT_PX, Math.min(most, column.bottom - event.clientY)));
   };
-  return <Handle size={height} move={move} kind="horizontal" />;
+  return <Handle size={height} move={move} look="horizontal" />;
 }
 
-type HandleProps = { size: Signal<number | null>; move: (event: PointerEvent) => void; kind?: string };
+type HandleProps = {
+  size: Signal<number | null>;
+  move: (event: PointerEvent) => void;
+  /** A class of the style sheet. */
+  look?: string;
+};
 
-function Handle({ size, move, kind = "" }: HandleProps) {
+function Handle({ size, move, look = "" }: HandleProps) {
   const [isActive, setActive] = useState(false);
   return (
     <div
       role="presentation"
-      class={`resizer ${kind} ${isActive ? "active" : ""}`}
+      class={`resizer ${look} ${isActive ? "active" : ""}`}
       title={texts.resize}
       onDblClick={() => {
         size.value = null;

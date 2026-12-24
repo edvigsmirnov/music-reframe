@@ -12,7 +12,12 @@ export function DialogView() {
 function OpenDialog({ kind }: { kind: Dialog }) {
   const { dialog } = useApp();
   const box = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => box.current?.showModal(), []);
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    box.current.showModal();
+    // The browser gives the focus to the first button, and scrolls down to it when it stands below a long text.
+    box.current.scrollTop = 0;
+  }, []);
   const close = () => {
     dialog.value = null;
   };

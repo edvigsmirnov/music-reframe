@@ -11,7 +11,7 @@ export type Suggestion =
   | { kind: "phrase"; phrase: string }
   | { kind: "result"; found: Found };
 
-type Uses = {
+type Parts = {
   suggest(typed: string): Promise<Suggestions>;
   ownPlaylists(typed: string): PlaylistInfo[];
   search(typed: string): void;
@@ -27,16 +27,16 @@ export class SearchField {
   readonly suggestions: ReadonlySignal<Suggestion[]>;
   #answer = signal<Suggestions>({ phrases: [], results: [] });
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #uses: Uses;
+  #parts: Parts;
 
-  constructor(uses: Uses) {
-    this.#uses = uses;
+  constructor(parts: Parts) {
+    this.#parts = parts;
     this.suggestions = computed(() => {
       const typed = this.typed.value.trim();
       if (!typed) return [];
       const { phrases, results } = this.#answer.value;
       return [
-        ...uses
+        ...parts
           .ownPlaylists(typed)
           .slice(0, OWN_PLAYLISTS)
           .map((playlist) => ({ kind: "own playlist", playlist }) as const),
@@ -75,7 +75,7 @@ export class SearchField {
   choose(suggestion: Suggestion) {
     if (suggestion.kind === "phrase") return this.#search(suggestion.phrase);
     this.close();
-    this.#uses.choose(suggestion);
+    this.#parts.choose(suggestion);
   }
 
   close() {
@@ -89,13 +89,13 @@ export class SearchField {
   #search(typed: string) {
     this.typed.value = typed;
     this.close();
-    this.#uses.search(typed);
+    this.#parts.search(typed);
   }
 
   async #suggest(typed: string) {
     const none = { phrases: [], results: [] };
     // Suggestions only help; without them the search itself still says what is wrong.
-    const answer = typed ? await this.#uses.suggest(typed).catch(() => none) : none;
+    const answer = typed ? await this.#parts.suggest(typed).catch(() => none) : none;
     if (typed !== this.typed.value.trim()) return;
     // The own playlists stand first and stay where they are; what follows them is replaced.
     const isStaying = this.suggestions.value[this.marked.value]?.kind === "own playlist";

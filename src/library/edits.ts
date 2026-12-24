@@ -9,7 +9,7 @@ import {
   showStep,
   startOf,
 } from "../rules/edit-steps.ts";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import { RefusedRequest, UnreadableAnswer } from "../youtube/answer.ts";
 import type { Like, PlaylistInfo } from "../youtube/types.ts";
 import { CurrentIds } from "./current-ids.ts";
@@ -52,8 +52,8 @@ export type EditsParts = {
   askAccount: () => Promise<string | null>;
   /** Called when an edit stops before its end. */
   onStop: (edit: Edit) => void;
-  /** Called when everything of an edit is done except for some songs. */
-  onSongsLeftOut: (edit: Edit, counts: LeftOutCounts) => void;
+  /** Called when an edit is done except for some songs or a playlist that stays. */
+  onLeftOut: (edit: Edit, counts: LeftOutCounts) => void;
   locks?: LockManager;
   clock?: Clock;
 };
@@ -120,20 +120,22 @@ export class Edits {
   #isFollowingOthers = false;
   /** Those who wait for the end of an edit, by its id. */
   #finished = new Map<string, (() => void)[]>();
+  /** The undos that are not stored yet, by the id of the edit they take back. */
+  #beginningUndos = new Map<string, Promise<boolean>>();
   #runner: EditRunner;
   #parts: EditsParts;
   #locks: LockManager;
   #clock: Clock;
-  #records: Shelf<Edit>;
-  #lists: Shelf<string[]>;
+  #records: RecordShelf<Edit>;
+  #lists: RecordShelf<string[]>;
 
   constructor(parts: EditsParts) {
     const { youtube, playlists, likes, store, accountKey } = parts;
     this.#parts = parts;
     this.#locks = parts.locks ?? navigator.locks;
     this.#clock = parts.clock ?? realClock;
-    this.#records = new Shelf(store, `${accountKey}/edit/`, 1);
-    this.#lists = new Shelf(store, `${accountKey}/`, 1);
+    this.#records = new RecordShelf(store, `${accountKey}/edit/`, 1);
+    this.#lists = new RecordShelf(store, `${accountKey}/`, 1);
     this.#runner = new EditRunner({ youtube, playlists, likes, ids: this.#ids, clock: this.#clock });
     this.all = this.#all;
     // Held for as long as the tab lives, which tells other tabs that its edits go on.
@@ -198,20 +200,39 @@ export class Edits {
     });
   }
 
-  /** Takes an edit back. One that did not begin is dropped; of one that stopped, what it did is taken back. */
-  async undo({ id }: Edit, { isReplaced = false } = {}): Promise<void> {
+  /**
+   * Takes an edit back; false when another tab carries it out at the moment, which only that tab can stop. One that did
+   * not begin is dropped; of one that stopped, what it did is taken back.
+   */
+  undo(edit: Edit, { isReplaced = false } = {}): Promise<boolean> {
+    const { id } = edit;
+    // A second press while the first one is being stored must not take the edit back twice.
+    const begun = this.#beginningUndos.get(id) ?? this.#undo(id, isReplaced);
+    this.#beginningUndos.set(id, begun);
+    const forget = () => this.#beginningUndos.delete(id);
+    begun.then(forget, forget);
+    return begun;
+  }
+
+  async #undo(id: string, isReplaced: boolean): Promise<boolean> {
     const edit = await this.#findPresent(id);
-    if (edit.state === "undone" || !this.isOwnOrEnded(edit)) return;
+    if (edit.state === "undone") return true;
+    if (!this.isOwnOrEnded(edit)) return false;
     const undo = this.undoOf(edit);
-    if (undo) return this.finish(undo);
+    if (undo) {
+      await this.finish(undo);
+      return true;
+    }
     if (edit.state === "waiting") {
       edit.isReplaced = isReplaced;
-      return this.#end(edit, "undone", null);
+      await this.#end(edit, "undone", null);
+      return true;
     }
     // What an edit did is known once it has ended, so the steps of an undo that waits for it are found then.
     const courses = edit.state === "done" ? reverseSteps(edit.courses).map(startOf) : [];
     await this.#change(edit, { isReplaced });
     await this.#add({ label: edit.label, courses, undoes: id });
+    return true;
   }
 
   /** Carries out what is left of an edit that stopped. */
@@ -240,7 +261,7 @@ export class Edits {
     return this.#all.value.find(({ undoes, state }) => undoes === id && state !== "done" && state !== "undone");
   }
 
-  /** The songs left out of an edit, or of its undo once it is taken back. */
+  /** What was left out of an edit, or of its undo once it is taken back. */
   leftOutCounts(edit: Edit): LeftOutCounts {
     const undo = this.#all.value.find(({ undoes, state }) => undoes === edit.id && state === "done");
     return countLeftOut((undo ?? edit).courses);
@@ -352,7 +373,7 @@ export class Edits {
       }
       for (const course of edit.courses) if (!course.isDone) await this.#runner.run(course, save);
       const leftOut = countLeftOut(edit.courses);
-      if (leftOut.refused || leftOut.staying) this.#parts.onSongsLeftOut(edit, leftOut);
+      if (Object.values(leftOut).some(Boolean)) this.#parts.onLeftOut(edit, leftOut);
       if (undone) await this.#end(undone, "undone", null);
       await this.#end(edit, "done", null);
     } catch (error) {

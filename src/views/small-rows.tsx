@@ -41,7 +41,7 @@ type SongRowProps = {
   top?: number;
 };
 
-/** A song in the right column. A double click plays it. */
+/** A song in a small row, as in the right column or in a block of the page Recommended. A double click plays it. */
 export function SongRow({ song, play, isCompared = true, isSaving, isPlaced, top, ...shown }: SongRowProps) {
   const { track, hasCover, hasArtists, note, own = null, index, mark } = shown;
   const { player, presence, queueActions, dragging } = useApp();
@@ -153,6 +153,27 @@ type PlaceRowProps = {
   after?: ComponentChildren;
 };
 
+/**
+ * What a click on a row opens can take the place of the row, and would then get the second click of a double click. This
+ * keeps that click from it, and does what the row does on a double click.
+ */
+function takeDoubleClick(row: HTMLElement, play: () => void) {
+  const screen = row.getRootNode();
+  const end = () => {
+    for (const name of ["click", "dblclick"]) screen.removeEventListener(name, take, true);
+  };
+  const take = (event: Event) => {
+    const isNextFirstClick = event.type === "click" && (event as MouseEvent).detail < 2;
+    if (isNextFirstClick || row.isConnected) return end();
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.type !== "dblclick") return;
+    end();
+    play();
+  };
+  for (const name of ["click", "dblclick"]) screen.addEventListener(name, take, true);
+}
+
 /** An album, an artist or a playlist. A click opens it, a double click plays it. */
 export function PlaceRow({ place, title, cover, facts, playlistId = null, before, after }: PlaceRowProps) {
   const { openList, openAlbum, openDetail, playPlace, dragging } = useApp();
@@ -171,7 +192,11 @@ export function PlaceRow({ place, title, cover, facts, playlistId = null, before
       draggable
       onDragStart={(event) => dragging.start(event, { songs: [], place, queuePlace: null }, title)}
       onMouseDown={focusRow}
-      onClick={(event) => !isOnControl(event) && open()}
+      onClick={(event) => {
+        if (isOnControl(event)) return;
+        if (event.detail === 1) takeDoubleClick(event.currentTarget, () => playPlace(place));
+        open();
+      }}
       onDblClick={(event) => !isOnControl(event) && playPlace(place)}
       onContextMenu={(event) => openPlaceMenu(event, place, title)}
     >

@@ -1,6 +1,7 @@
 import type { Song } from "../youtube/types.ts";
 
-const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
+/** Lower case, without accents and the spaces around it. */
+export const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
 
 /** Whether the text holds the typed words as they stand, whatever their case and accents. Nothing typed matches everything. */
 export const matches = (typed: string, text: string) => plain(text).includes(plain(typed));

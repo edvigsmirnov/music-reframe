@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from "preact/hooks";
 import { useApp } from "../../state/app.ts";
 import type { LibraryView } from "../../state/library-view.ts";
 import { texts } from "../../texts/en.ts";
@@ -7,6 +6,7 @@ import { Empty } from "../common.tsx";
 import { FoundPlaceRow, idOfPlace } from "../small-rows.tsx";
 import { LibraryHead, SectionChoices } from "./list-head.tsx";
 import { LoadingRows, Notice, Unreadable } from "./list-states.tsx";
+import { PageRows } from "./page-rows.tsx";
 
 /** The albums or the artists of the library. */
 export function LibraryPane({ view }: { view: LibraryView }) {
@@ -41,27 +41,17 @@ const longestName = (places: FoundPlace[]) =>
   );
 
 function PlaceRows({ view }: { view: LibraryView }) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = view.scrollTop;
-  }, []);
   const isOfArtists = view.place.id !== "albums";
   return (
-    <div
-      class={`rows library-rows ${isOfArtists ? "artists" : ""}`}
+    <PageRows
+      view={view}
+      label={texts.librarySections[view.place.id]}
+      look={`library-rows ${isOfArtists ? "artists" : ""}`}
       style={isOfArtists ? { "--longest-name": longestName(view.content.value.places ?? []) } : undefined}
-      data-rows
-      tabIndex={-1}
-      ref={box}
-      role="group"
-      aria-label={texts.librarySections[view.place.id]}
-      onScroll={(event) => {
-        view.scrollTop = event.currentTarget.scrollTop;
-      }}
     >
       {view.shown.value.map((found) => (
         <FoundPlaceRow key={idOfPlace(found)} found={found} />
       ))}
-    </div>
+    </PageRows>
   );
 }

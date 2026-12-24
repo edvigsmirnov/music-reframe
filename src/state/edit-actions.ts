@@ -126,7 +126,7 @@ export class EditActions {
     const moving = (addition: Edit | null) => {
       if (!from || from.playlistId === playlistId) return [];
       const run = async () => {
-        if (addition) await this.#parts.edits.undo(addition, { isReplaced: true });
+        if (addition && !(await this.#undo(addition, true))) return;
         // While the addition is still being saved, the playlist shows its songs, but they go with it.
         await this.#move(from, playlistId, before, missing);
       };
@@ -334,8 +334,15 @@ export class EditActions {
   }
 
   async undo(edit: Edit): Promise<void> {
+    if (await this.#undo(edit, false)) this.#parts.messages.say(texts.undone(edit.label));
+  }
+
+  /** False when the edit cannot be taken back now, which a message then says. */
+  async #undo(edit: Edit, isReplaced: boolean): Promise<boolean> {
     const { edits, messages } = this.#parts;
-    if (await this.#store(() => edits.undo(edit))) messages.say(texts.undone(edit.label));
+    const stored = await this.#store(() => edits.undo(edit, { isReplaced }));
+    if (stored && !stored.result) messages.say(texts.savedByOtherTab(edit.label));
+    return stored?.result ?? false;
   }
 
   async finish(edit: Edit): Promise<void> {

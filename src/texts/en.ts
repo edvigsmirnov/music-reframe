@@ -7,13 +7,14 @@ import type { Privacy } from "../youtube/types.ts";
 const plurals = new Intl.PluralRules("en");
 const songs = (count: number) => `${count.toLocaleString("en")} ${plurals.select(count) === "one" ? "song" : "songs"}`;
 
-function leftOutSongs({ refused, staying }: LeftOutCounts): string[] {
+function leftOut({ refused, staying, keptPlaylists }: LeftOutCounts): string[] {
   const facts: string[] = [];
   if (refused) facts.push(`${songs(refused)} not taken by YouTube Music`);
   if (staying)
     facts.push(
       `${songs(staying)} not moved, because the other playlist no longer has ${staying === 1 ? "it" : "them"}`,
     );
+  if (keptPlaylists) facts.push("the playlist stays, because it has songs");
   return facts;
 }
 
@@ -21,6 +22,8 @@ function duration(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+const missing = "YouTube Music does not have this any more, or it is private.";
 
 const playlistOrders: Record<PlaylistOrder, string> = {
   youtube: "YouTube Music's order",
@@ -68,7 +71,8 @@ const emptyLibrary: Record<LibrarySection, string> = {
 };
 
 export const texts = {
-  startFailed: "Music ReFrame could not start, so this is YouTube Music's own page.",
+  startFailed:
+    "Music ReFrame could not start, so this is YouTube Music's own page. The button “Music ReFrame” tries again.",
   brand: "Music ReFrame",
   smallerText: "Smaller text",
   largerText: "Larger text",
@@ -140,6 +144,7 @@ export const texts = {
   playingNext: (count: number) => `Playing next: ${songs(count)}`,
   addedToQueue: (count: number) => `Added to the queue: ${songs(count)}`,
   nothingToPlay: "There is no song to play here.",
+  songsUnread: "The songs of this list cannot all be read at the moment.",
   undo: "Undo",
   radio: "Radio",
   startRadio: "Start radio",
@@ -160,8 +165,11 @@ export const texts = {
   openBeside: "Open on the right, beside the list",
   openNamed: (kind: "artist" | "album", name: string) => `${kinds[kind]}: ${name}`,
   menuOf: (kind: keyof typeof kinds) => `${kinds[kind]} menu`,
-  detailChanged: "YouTube Music changed something and this cannot be read. Playback goes on.",
-  detailUnreachable: "This cannot be read from YouTube Music at the moment.",
+  detailProblems: {
+    missing,
+    changed: "YouTube Music changed something and this cannot be read. Playback goes on.",
+    unreachable: "This cannot be read from YouTube Music at the moment.",
+  },
   inOpenPlaylist: "In the open playlist",
   otherVersion: "other version",
   otherVersionHint: "The open playlist has another version of this song",
@@ -259,9 +267,10 @@ export const texts = {
     closed: "the tab was closed before it was saved",
   },
   editStopped: (label: string, problem: string) => `Not finished: ${label} (${problem})`,
-  editWithLeftOut: (label: string, counts: LeftOutCounts) => `${label}: ${leftOutSongs(counts).join(", ")}`,
-  leftOutSongs,
+  editWithLeftOut: (label: string, counts: LeftOutCounts) => `${label}: ${leftOut(counts).join(", ")}`,
+  leftOut,
   editNotStored: "The browser could not store the change, so it was not made.",
+  savedByOtherTab: (label: string) => `Another tab is saving this change, so it cannot be undone yet: ${label}`,
   finish: "Finish",
   finishHint: "Do what is left of this change",
   dismiss: "Dismiss",
@@ -463,8 +472,11 @@ export const texts = {
   emptyOwnPlaylist: "This playlist is empty. Search for a song and drag it here.",
   noSongs: "There are no songs here.",
   chooseList: "Choose a playlist on the left.",
-  listChanged: "YouTube Music changed something and this list cannot be read. Playback goes on.",
-  listUnreachable: "This list cannot be read from YouTube Music at the moment.",
+  listProblems: {
+    missing,
+    changed: "YouTube Music changed something and this list cannot be read. Playback goes on.",
+    unreachable: "This list cannot be read from YouTube Music at the moment.",
+  },
   partlyRead: "No answer from YouTube Music. The rest of this list is missing.",
   storedCopy: "No answer from YouTube Music. You see the stored copy.",
   playlistsUnreadable: "Your playlists cannot be read at the moment.",

@@ -1,6 +1,6 @@
 import { batch, computed, type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { LIKED_MUSIC } from "../rules/places.ts";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { PlaylistStart } from "../youtube/playlist.ts";
 import type { Entry, PlaylistInfo, Song } from "../youtube/types.ts";
 import { waitFor } from "./wait-for.ts";
@@ -50,6 +50,8 @@ type Known = {
   hasChanged?: boolean;
 };
 
+type ListChange = (list: PlaylistInfo[]) => PlaylistInfo[];
+
 /** The playlists of one account: the stored copy at once, the fresh one after it. */
 export class Playlists {
   /** With the edits under way; null until a stored copy or the first answer is there. */
@@ -59,17 +61,19 @@ export class Playlists {
   #listProblem = signal<Problem | null>(null);
   #listReadAt = 0;
   #listReading: Promise<void> | undefined;
+  /** Those made since the last reading of the list began, which its answer may not hold yet. */
+  #listChanges: ListChange[] = [];
   #known = new Map<string, Known>();
   #showEdits = signal<ShowEdits>({ playlist: (_, state) => state, list: (list) => list });
   #youtube: YouTubeMusic;
-  #lists: Shelf<StoredList>;
-  #songs: Shelf<StoredPlaylist>;
+  #lists: RecordShelf<StoredList>;
+  #songs: RecordShelf<StoredPlaylist>;
   #now: () => number;
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#lists = new Shelf(store, `${accountKey}/`, 1);
-    this.#songs = new Shelf(store, `${accountKey}/playlist/`, 2);
+    this.#lists = new RecordShelf(store, `${accountKey}/`, 1);
+    this.#songs = new RecordShelf(store, `${accountKey}/playlist/`, 2);
     this.#now = now;
     this.list = computed(() => this.#list.value && this.#showEdits.value.list(this.#list.value));
     this.listProblem = this.#listProblem;
@@ -98,8 +102,10 @@ export class Playlists {
   }
 
   async #readList() {
+    this.#listChanges = [];
     try {
-      const playlists = await this.#youtube.playlistList();
+      const read = await this.#youtube.playlistList();
+      const playlists = this.#listChanges.reduce((list, change) => change(list), read);
       this.#listReadAt = this.#now();
       batch(() => {
         this.#list.value = playlists;
@@ -169,12 +175,15 @@ export class Playlists {
     await this.#changeList((list) => [playlist, ...list.filter(({ id }) => id !== playlist.id)]);
   }
 
+  /** Takes a deleted playlist out of the list, and its copy out of the storage. */
   async removeFromList(id: string): Promise<void> {
     await this.#changeList((list) => list.filter((playlist) => playlist.id !== id));
+    await this.#songs.removeCopy(id);
   }
 
   /** Counts as a reading, since YouTube Music lists the change a little later. A list that is not there yet stays so. */
-  async #changeList(change: (list: PlaylistInfo[]) => PlaylistInfo[]) {
+  async #changeList(change: ListChange) {
+    this.#listChanges.push(change);
     if (!this.#list.value) return;
     const playlists = change(this.#list.value);
     this.#list.value = playlists;
@@ -285,8 +294,10 @@ export class Playlists {
     const count = songCount ?? entries.length;
     const listed = this.#list.value?.find((playlist) => playlist.id === id);
     if (!listed || (listed.title === title && (listed.songCount === null || listed.songCount === count))) return;
-    const follow = (each: PlaylistInfo) => (each === listed ? { ...each, title, songCount: count } : each);
-    this.#list.value = this.#list.value?.map(follow) ?? null;
+    const follow: ListChange = (list) =>
+      list.map((each) => (each.id === id ? { ...each, title, songCount: count } : each));
+    this.#listChanges.push(follow);
+    this.#list.value = this.#list.value && follow(this.#list.value);
   }
 }
 

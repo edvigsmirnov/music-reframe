@@ -409,3 +409,139 @@ test("the queue of a chosen song stays when the page goes on to another song bef
   await player.playFrom(songs.slice(10, 12), 0, { title: "Another list", place: null });
   assert.deepEqual(queued(), [10, 11]);
 });
+
+/** Lets the page play songs of the list on its own, as on the normal page. */
+function chooseInPage({ page, songs }: Awaited<ReturnType<typeof setUp>>, places: number[]) {
+  page.startSongs({ videoIds: places.map((place) => songs[place]?.videoId ?? "") });
+  page.goTo(page.index);
+}
+
+test("music chosen on the normal page plays on although our queue has its first song", async () => {
+  const context = await setUp();
+  const { player, songs, settled, queued, inPage } = context;
+  await player.playFrom(songs.slice(0, 30), 0, SOURCE);
+  chooseInPage(context, [20, 50, 51, 52]);
+  await settled();
+  assert.deepEqual(inPage(), [20, 50, 51, 52]);
+  assert.deepEqual([queued(), player.queue.value?.source], [[20, 50, 51, 52], null]);
+});
+
+for (const place of [6, 2]) {
+  test(`a jump on the normal page from place 4 to place ${place} of our own songs keeps our queue`, async () => {
+    const { page, player, songs, settled, inPage } = await setUp();
+    await player.playFrom(songs.slice(0, 40), 0, SOURCE);
+    for (let song = 0; song < 4; song++) await player.next();
+    page.goTo(page.index + place - 4);
+    await settled();
+    assert.deepEqual([player.queue.value?.index, player.queue.value?.source], [place, SOURCE]);
+    assert.deepEqual(inPage().slice(0, 3), [place, place + 1, place + 2]);
+  });
+}
+
+test("a queue of the page that is told late does not take the place of a song started meanwhile", async () => {
+  const { youtube, page, player, songs, queued } = await setUp();
+  await player.playFrom(songs.slice(0, 3), 0, SOURCE);
+  const late = Promise.withResolvers<void>();
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    if (name === "pageQueue") await late.promise;
+    return answer;
+  };
+  page.startSongs({ videoIds: songs.slice(10, 13).map(({ videoId }) => videoId) });
+  const hearing = player.hear({ event: "song", videoId: songs[10]?.videoId ?? "" });
+  await player.playFrom(songs.slice(30, 33), 0, { title: "Later", place: null });
+  late.resolve();
+  await hearing;
+  assert.deepEqual(queued(), [30, 31, 32]);
+});
+
+test("a removed song that played before does not play again when the queue repeats", async () => {
+  const { page, player, songs, settled, queued, inPage } = await setUp();
+  await player.playFrom(songs.slice(0, 4), 3, SOURCE);
+  await player.switchRepeat();
+  await player.remove(0);
+  assert.deepEqual(inPage().slice(0, 4), [3, 1, 2, 3]);
+  page.pass(1000);
+  await settled();
+  assert.deepEqual([queued(), player.queue.value?.source], [[1, 2, 3], SOURCE]);
+});
+
+test("what the page could not take is given to it again after a while", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(console, "error", () => {});
+  const { youtube, player, songs, queued, inPage } = await setUp();
+  await player.playFrom(songs.slice(0, 1), 0, SOURCE);
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    if (name === "setUpcoming") throw new Error("no answer in time");
+    return call(name, send);
+  };
+  await player.add(songs.slice(5, 7), "end");
+  assert.deepEqual([queued(), inPage()], [[0, 5, 6], [0]]);
+  youtube.call = call;
+  t.mock.timers.tick(15_000);
+  await new Promise(setImmediate);
+  assert.deepEqual(inPage(), [0, 5, 6]);
+});
+
+test("a sorted list goes on after its song that played last while an added song plays", async () => {
+  const { player, songs, queued } = await setUp();
+  const whole = songs.slice(0, 6);
+  // The songs at the odd places arrive late.
+  const firstPart = whole.filter((_, place) => place % 2 === 0);
+  await player.playFrom(firstPart, 1, SOURCE, true);
+  await player.add(songs.slice(20, 21), "next");
+  await player.next();
+  await player.extend(whole, SOURCE);
+  assert.deepEqual(queued(), [20, 3, 4, 5]);
+  await player.previous();
+  assert.deepEqual(queued(), [2, 20, 3, 4, 5]);
+});
+
+test("a radio with nothing but the playing song is refused and leaves the queue as it was", async () => {
+  const { player, songs, queued } = await setUp();
+  await player.playFrom(songs.slice(0, 3), 0, SOURCE);
+  const radio = player.playRadio(supply(songs.slice(0, 1)), { title: "Radio", place: null }, songs[0]?.videoId);
+  await assert.rejects(radio, /no other songs/);
+  assert.deepEqual([queued(), player.queue.value?.source], [[0, 1, 2], SOURCE]);
+});
+
+test("the last song says that it cannot be played, until another one starts", async () => {
+  const { player, songs } = await setUp();
+  await player.playFrom(songs.slice(0, 2), 1, SOURCE);
+  await player.hear({ event: "songFailed", videoId: songs[1]?.videoId ?? "" });
+  assert.deepEqual([player.hasFailed.value, player.queue.value?.index], [true, 1]);
+  await player.previous();
+  assert.equal(player.hasFailed.value, false);
+});
+
+const repeatCases = [
+  { chosen: "ONE", before: 0, after: "one", inPage: "ONE" },
+  { chosen: "ALL", before: 0, after: "queue", inPage: "NONE" },
+  { chosen: "NONE", before: 2, after: "off", inPage: "NONE" },
+  { chosen: "NONE", before: 1, after: "queue", inPage: "NONE" },
+] as const;
+for (const { chosen, before, after, inPage } of repeatCases) {
+  test(`with repeat pressed ${before} times here, "${chosen}" on the normal page makes it "${after}"`, async () => {
+    const { page, player, songs } = await setUp();
+    await player.playFrom(songs.slice(0, 2), 0, SOURCE);
+    for (let press = 0; press < before; press++) await player.switchRepeat();
+    page.repeatMode = chosen;
+    await player.followPage();
+    assert.deepEqual([player.repeat.value, page.repeatMode], [after, inPage]);
+  });
+}
+
+test("songs that play in the page already become our queue", async () => {
+  const { page, player, songs, queued } = await setUp();
+  page.startSongs({ videoIds: songs.slice(3, 6).map(({ videoId }) => videoId) });
+  await player.followPage();
+  assert.deepEqual([queued(), player.queue.value?.source], [[3, 4, 5], null]);
+});
+
+test("a page that plays nothing leaves our queue empty", async () => {
+  const { player } = await setUp();
+  await player.followPage();
+  assert.equal(player.queue.value, null);
+});

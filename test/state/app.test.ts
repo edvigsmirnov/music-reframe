@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { createApp } from "../../src/state/app.ts";
+import { type App, createApp } from "../../src/state/app.ts";
 import { LibraryView } from "../../src/state/library-view.ts";
 import type { BrowserHistory } from "../../src/state/open-lists.ts";
 import { openSettings } from "../../src/state/settings.ts";
+import { texts } from "../../src/texts/en.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { ALL_SONGS, channelOf } from "../pretend/answers.ts";
+import type { DemoAlbum } from "../pretend/music.ts";
 import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 const SITE = "https://music.youtube.com";
@@ -46,6 +48,71 @@ test("playing an artist with many songs asks once for each part and queues them 
   assert.deepEqual(asked, [...new Set(asked)]);
   const playable = youtube.music.songs.filter(({ isAvailable }) => isAvailable);
   assert.equal(app.player.queue.value?.songs.length, playable.length);
+});
+
+/** Keeps the answers of YouTube Music back while the player goes on. */
+function holdRequests(youtube: PretendYouTube): () => void {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    if (name === "request") await promise;
+    return call(name, send);
+  };
+  return resolve;
+}
+
+for (const [what, begin] of [
+  ["an album", (app: App, { id }: DemoAlbum) => app.playPlace({ kind: "album", id })],
+  ["a radio", (app: App, { id }: DemoAlbum) => app.queueActions.startRadio({ kind: "album", id }, "Album")],
+] as const) {
+  test(`${what} that arrives late does not take the place of a song started after it`, async () => {
+    const { youtube, start } = await setUp();
+    const app = await start();
+    await youtube.settled();
+    const [album] = youtube.music.albums;
+    const later = youtube.music.songs.find((song) => song.isAvailable && song.album !== album);
+    assert.ok(album && later, "there are an album and a song outside it");
+    const answer = holdRequests(youtube);
+    const beginning = begin(app, album);
+    await app.playSongs([entry(later.id).song], 0, "Later");
+    answer();
+    await beginning;
+    assert.equal(app.player.queue.value?.source?.title, "Later");
+  });
+}
+
+test("playing an album that cannot be read says so", async (t) => {
+  // A message on screen would keep the test process running until it closes.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(console, "error", () => {});
+  const { youtube, start } = await setUp();
+  const app = await start();
+  await youtube.settled();
+  const [album] = youtube.music.albums;
+  assert.ok(album, "there is an album");
+  // An album asks for its page and its recordings.
+  for (let request = 0; request < 2; request++) youtube.failNext("/browse", "refuse");
+  await app.playPlace({ kind: "album", id: album.id });
+  assert.deepEqual([app.player.queue.value, app.messages.current.value?.text], [null, texts.songsUnread]);
+});
+
+test("music and repeating of the normal page show on the first visit, and a changed repeating after the way back", async () => {
+  const { youtube, start } = await setUp();
+  const { player: page, music } = youtube;
+  const ids = music.songs.filter(({ isAvailable }) => isAvailable).map(({ id }) => id);
+  page.startSongs({ videoIds: ids.slice(0, 3) });
+  page.repeatMode = "ONE";
+  const app = await start();
+  await youtube.settled();
+  assert.deepEqual(
+    app.player.queue.value?.songs.map(({ videoId }) => videoId),
+    ids.slice(0, 3),
+  );
+  assert.equal(app.player.repeat.value, "one");
+  page.repeatMode = "NONE";
+  await app.followAddress();
+  await youtube.settled();
+  assert.equal(app.player.repeat.value, "off");
 });
 
 test("a found album asks for its page and its recordings together", async () => {

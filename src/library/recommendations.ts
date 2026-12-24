@@ -1,5 +1,5 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
-import { Shelf as RecordShelf, type RecordStore } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { MoodGroup, Shelf } from "../youtube/shelves.ts";
 import { readSingly } from "./single-reading.ts";
 import type { Problem, YouTubeMusic } from "./youtube-music.ts";

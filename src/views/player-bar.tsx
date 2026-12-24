@@ -43,9 +43,9 @@ function PlayingSong({ song }: { song: Song }) {
           </span>
         )}
         {player.hasFailed.value || isAd ? (
-          <Cut text={isAd ? texts.afterAd(song.title) : texts.songNotStarted} kind="artist" />
+          <Cut text={isAd ? texts.afterAd(song.title) : texts.songNotStarted} look="artist" />
         ) : (
-          <CutLinks title={facts} kind="artist">
+          <CutLinks title={facts} look="artist">
             <ArtistLinks artists={song.artists} />
             {song.album && " · "}
             {song.album && <AlbumLink album={song.album} />}
@@ -128,7 +128,7 @@ function LyricsButton({ song }: { song: Song }) {
   return (
     <IconButton
       icon="lyrics"
-      kind="lyrics-button"
+      look="lyrics-button"
       label={texts.lyrics}
       isOn={isOpen}
       onClick={() => (isOpen ? right.back() : openSong(song, "lyrics"))}
@@ -165,7 +165,7 @@ function QueueModes() {
       />
       <IconButton
         icon="repeat"
-        kind={repeat === "one" ? "repeat-one" : ""}
+        look={repeat === "one" ? "repeat-one" : ""}
         label={texts.repeat[repeat]}
         isOn={repeat !== "off"}
         onClick={() => player.switchRepeat()}

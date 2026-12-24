@@ -11,7 +11,7 @@ import {
 } from "../../src/youtube/search.ts";
 import type { Found } from "../../src/youtube/types.ts";
 import { recordedAnswer, without } from "../answers.ts";
-import { albumButton, pageEndpoint } from "../pretend/answers.ts";
+import { albumButton, column, DOT, pageEndpoint, runs } from "../pretend/answers.ts";
 
 const answer = recordedAnswer("signed-out-search");
 const nameOf = (found: Found) =>
@@ -23,12 +23,70 @@ test("a search over all kinds starts with the best result and leaves out podcast
     found.slice(0, 4).map((each) => [each.kind, nameOf(each)]),
     [
       ["video", "text5"],
+      ["video", "text12"],
+      ["video", "text16"],
       ["song", "text5"],
-      ["artist", "text7"],
-      ["video", "text27"],
     ],
   );
   assert.deepEqual(new Set(found.map(({ kind }) => kind)), new Set(["video", "song", "artist", "album", "playlist"]));
+});
+
+test("a result below the best one carries its artist and its length", () => {
+  const second = readSearch(answer)[1];
+  assert.ok(second?.kind === "video");
+  assert.deepEqual(
+    second.song.artists.map(({ name }) => name),
+    ["text13"],
+  );
+  assert.equal(second.song.seconds, 265);
+});
+
+test("a found video names its length apart from its other facts", () => {
+  const second = readSearch(answer)[1];
+  assert.ok(second?.kind === "video");
+  assert.equal(second.facts, "text13 · 11word word");
+});
+
+for (const { kind, server } of [
+  { kind: "song", server: "lh3.googleusercontent.com" },
+  { kind: "video", server: "i.ytimg.com" },
+]) {
+  test(`a result without a type and with a picture from ${server} is a ${kind}`, () => {
+    const thumbnails = [{ url: `https://${server}/picture`, width: 60, height: 60 }];
+    const row = {
+      flexColumns: [column(runs({ text: "Low Water" })), column(runs({ text: "Song" }, DOT, { text: "Odd Harbour" }))],
+      thumbnail: { musicThumbnailRenderer: { thumbnail: { thumbnails } } },
+      navigationEndpoint: { watchEndpoint: { videoId: "low-water" } },
+    };
+    const page = searchPage({ itemSectionRenderer: { contents: [{ musicResponsiveListItemRenderer: row }] } });
+    assert.deepEqual(
+      readSearch(page).map((found) => [found.kind, nameOf(found)]),
+      [[kind, "Low Water"]],
+    );
+  });
+}
+
+test("songs and albums below an artist belong to that artist", () => {
+  const row = (title: string, facts: object[], lead: object) => ({
+    musicResponsiveListItemRenderer: { flexColumns: [column(runs({ text: title })), column(runs(...facts))], ...lead },
+  });
+  const watch = { watchEndpoint: { videoId: "low-water" } };
+  const card = {
+    title: { runs: [{ text: "Odd Harbour", navigationEndpoint: pageEndpoint("UCodd", "ARTIST") }] },
+    subtitle: runs({ text: "Artist" }, DOT, { text: "71.3M monthly audience" }),
+    contents: [
+      row("Low Water", [{ text: "Song" }, DOT, { text: "5:02" }], { navigationEndpoint: watch }),
+      row("Tide Tables", [{ text: "Album" }, DOT, { text: "2026" }], {
+        navigationEndpoint: pageEndpoint("MPREb_one", "ALBUM"),
+      }),
+    ],
+  };
+  const [, song, album] = readSearch(searchPage({ musicCardShelfRenderer: card }));
+  const artists = [{ id: "UCodd", name: "Odd Harbour" }];
+  assert.ok(song && "song" in song);
+  assert.deepEqual([song.song.title, song.song.artists, song.song.seconds], ["Low Water", artists, 302]);
+  assert.ok(album?.kind === "album");
+  assert.deepEqual([album.album.kind, album.album.artists, album.album.year], ["Album", artists, 2026]);
 });
 
 test("the best result carries its artist and its length", () => {
@@ -115,6 +173,17 @@ test("a search with neither results nor a message is reported, not read as empty
 for (const missing of ["tabbedSearchResultsRenderer", "flexColumns"]) {
   test(`a search without ${missing} is reported, not read as empty`, () => {
     assert.throws(() => readSearch(without(answer, missing)), UnreadableAnswer);
+  });
+}
+
+for (const [kind, file, artist] of [
+  ["song", "signed-out-searchSongs", { id: "UCid9", name: "text8" }],
+  ["video", "signed-out-searchVideos", { id: "UCid9", name: "text8" }],
+] as const) {
+  test(`a result of the search for the kind ${kind} carries its artist`, () => {
+    const [first] = readSearchOfKind(recordedAnswer(file), kind).items;
+    assert.ok(first && "song" in first, "the first result is a song or a video");
+    assert.deepEqual(first.song.artists, [artist]);
   });
 }
 

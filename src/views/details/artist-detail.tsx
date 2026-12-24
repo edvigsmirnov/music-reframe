@@ -192,7 +192,7 @@ function Release({ release, open }: { release: AlbumInfo; open: OpenDetail }) {
         before={
           <IconButton
             icon={isUnfolded ? "down" : "right"}
-            kind="fold"
+            look="fold"
             label={isUnfolded ? texts.foldNamed(title) : texts.unfoldNamed(title)}
             onClick={() => {
               open.toggledReleases.value = toggled(open.toggledReleases.value, id);

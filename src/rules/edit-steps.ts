@@ -55,12 +55,13 @@ export const startOf = (step: Step): StepCourse => ({
 
 /**
  * How many songs were left out: `refused` counts those YouTube Music did not take, `staying` the others that were not
- * moved because the other playlist does not have them.
+ * moved because the other playlist does not have them. `keptPlaylists` counts playlists that were not deleted because
+ * they have songs.
  */
-export type LeftOutCounts = { refused: number; staying: number };
+export type LeftOutCounts = { refused: number; staying: number; keptPlaylists: number };
 
 export function countLeftOut(courses: readonly StepCourse[]): LeftOutCounts {
-  const counts: LeftOutCounts = { refused: 0, staying: 0 };
+  const counts: LeftOutCounts = { refused: 0, staying: 0, keptPlaylists: 0 };
   const refusedSongs = new Set<string>();
   for (const { step, leftOut, refused } of courses) {
     counts.refused += refused.length;
@@ -71,6 +72,7 @@ export function countLeftOut(courses: readonly StepCourse[]): LeftOutCounts {
       const staying = step.entries.filter(({ entryId }) => leftOut.includes(entryId));
       counts.staying += staying.filter(({ song }) => !refusedSongs.has(song.videoId)).length;
     }
+    if (step.kind === "delete") counts.keptPlaylists += leftOut.length;
   }
   return counts;
 }

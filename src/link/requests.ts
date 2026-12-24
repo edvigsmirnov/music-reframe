@@ -46,10 +46,13 @@ export async function request({ path, body }: { path: RequestPath; body: Record<
   return JSON.stringify(await send(path, body));
 }
 
-/** The items the page's queue is made of. */
-export async function requestQueueItems(videoIds: string[]): Promise<Record<string, unknown>[]> {
-  const answer = (await send("/music/get_queue", { videoIds })) as {
+/** The items the page's queue is made of; null when YouTube Music does not have one of the songs, whichever it is. */
+export async function requestQueueItems(videoIds: string[]): Promise<Record<string, unknown>[] | null> {
+  const { queueDatas, error } = (await send("/music/get_queue", { videoIds })) as {
     queueDatas?: { content: Record<string, unknown> }[];
+    error?: { code: number };
   };
-  return (answer.queueDatas ?? []).map(({ content }) => content);
+  if (error?.code === 404) return null;
+  if (!queueDatas) throw new Error(`YouTube Music gave no songs for the queue (error ${error?.code ?? "unknown"})`);
+  return queueDatas.map(({ content }) => content);
 }

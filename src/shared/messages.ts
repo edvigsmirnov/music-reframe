@@ -23,6 +23,8 @@ export const REQUEST_PATHS = [
 ] as const;
 export type RequestPath = (typeof REQUEST_PATHS)[number];
 
+export type PageQueue = { items: string; index: number; repeatMode: "NONE" | "ONE" | "ALL" };
+
 /** The calls: what our side sends and what comes back. */
 export type Calls = {
   /** The answer of YouTube Music as text, also when it is an error; our side parses it. */
@@ -33,8 +35,8 @@ export type Calls = {
   startSongs: { send: { videoIds: string[] }; answer: null };
   /** Replaces what comes next. The answer is false, and nothing changed, when `playing` is no longer the playing song. */
   setUpcoming: { send: { playing: string; videoIds: string[] }; answer: boolean };
-  /** The page's own queue as text, with the place of its playing song. */
-  pageQueue: { send: null; answer: { items: string; index: number } };
+  /** The page's own queue as text, with the place of its playing song and what the page repeats. */
+  pageQueue: { send: null; answer: PageQueue };
   /** Shows the page's own player bar when songs play, for the way to the normal page. */
   showPageBar: { send: null; answer: null };
   /** Opens a place in the page itself, for the way to the normal page. */

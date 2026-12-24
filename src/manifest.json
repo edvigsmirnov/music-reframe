@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Music ReFrame",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A compact interface for YouTube Music",
   "minimum_chrome_version": "120",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage", "unlimitedStorage"],
   "content_scripts": [
     { "matches": ["https://music.youtube.com/*"], "js": ["link.js"], "run_at": "document_start", "world": "MAIN" },

@@ -1,5 +1,5 @@
 import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
-import { type RecordStore, Shelf } from "../storage/storage.ts";
+import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { Album } from "../youtube/types.ts";
 import { withoutLike } from "./without-like.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
@@ -27,12 +27,12 @@ export class Albums {
   #failedAt = new Map<string, number>();
   #running = 0;
   #youtube: YouTubeMusic;
-  #shelf: Shelf<Album>;
+  #shelf: RecordShelf<Album>;
   #now: () => number;
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
     this.#youtube = youtube;
-    this.#shelf = new Shelf(store, `${accountKey}/album/`, 5);
+    this.#shelf = new RecordShelf(store, `${accountKey}/album/`, 5);
     this.#now = now;
   }
 

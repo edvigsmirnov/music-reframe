@@ -43,15 +43,16 @@ export const namesOf = (artists: Named[]) => artists.map(({ name }) => name).joi
 /** A line of links that is cut at its end; the whole text shows on hover. */
 export function CutLinks({
   title,
-  kind = "",
+  look = "",
   children,
 }: {
   title: string;
-  kind?: string;
+  /** A class of the style sheet. */
+  look?: string;
   children: ComponentChildren;
 }) {
   return (
-    <span class={`cut ${kind}`} title={title}>
+    <span class={`cut ${look}`} title={title}>
       {children}
     </span>
   );

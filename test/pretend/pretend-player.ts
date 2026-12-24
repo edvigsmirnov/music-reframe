@@ -1,4 +1,4 @@
-import type { Calls, PageEvent, PlayerState } from "../../src/shared/messages.ts";
+import type { Calls, PageEvent, PageQueue, PlayerState } from "../../src/shared/messages.ts";
 import { queueItem } from "./answers.ts";
 import type { DemoMusic, DemoSong } from "./music.ts";
 
@@ -7,6 +7,7 @@ export class PretendPlayer {
   /** What the page's queue holds and which song plays; empty until something was started. */
   songs: DemoSong[] = [];
   index = -1;
+  repeatMode: PageQueue["repeatMode"] = "NONE";
   tell: (event: PageEvent) => void = () => {};
   #music: DemoMusic;
   #state: PlayerState = {
@@ -19,7 +20,6 @@ export class PretendPlayer {
     hasCaptions: false,
     areCaptionsOn: false,
   };
-  #repeatsOne = false;
 
   constructor(music: DemoMusic) {
     this.#music = music;
@@ -39,7 +39,7 @@ export class PretendPlayer {
   }
 
   pageQueue(): Calls["pageQueue"]["answer"] {
-    return { items: JSON.stringify(this.songs.map(queueItem)), index: this.index };
+    return { items: JSON.stringify(this.songs.map(queueItem)), index: this.index, repeatMode: this.repeatMode };
   }
 
   change(state: Partial<PlayerState>): null {
@@ -49,7 +49,7 @@ export class PretendPlayer {
   }
 
   setRepeatOne(isOn: boolean): null {
-    this.#repeatsOne = isOn;
+    this.repeatMode = isOn ? "ONE" : "NONE";
     return null;
   }
 
@@ -58,7 +58,7 @@ export class PretendPlayer {
     if (!this.#state.isPlaying || this.#state.isAd) return;
     const now = this.#state.seconds + seconds;
     if (now < this.#state.durationSeconds) this.change({ seconds: now });
-    else if (this.#repeatsOne) this.change({ seconds: 0 });
+    else if (this.repeatMode === "ONE") this.change({ seconds: 0 });
     else if (this.songs[this.index + 1]) this.goTo(this.index + 1);
     else this.change({ isPlaying: false, seconds: this.#state.durationSeconds });
   }

@@ -61,7 +61,7 @@ function PlaceButton({ place, title, isOpen, children }: PlaceButtonProps) {
       aria-current={isOpen}
       onClick={() => openList(place)}
     >
-      <Cut text={title} kind="title" />
+      <Cut text={title} look="title" />
       {children}
     </button>
   );
@@ -155,7 +155,7 @@ function PlaylistRow({ playlist: { id, title, songCount } }: { playlist: Playlis
       onDblClick={() => playPlace(place)}
       onContextMenu={(event) => openPlaceMenu(event, place, title)}
     >
-      <Cut text={title} kind="title" />
+      <Cut text={title} look="title" />
       {isPlaying && <PlayingSign />}
       {hasAllDragged && (
         <span class="has-dragged" role="img" title={texts.hasAllDragged} aria-label={texts.hasAllDragged}>

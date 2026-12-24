@@ -1,3 +1,4 @@
+import { useEffect, useState } from "preact/hooks";
 import { INSIDE_EACH } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
 import { ALL_EDITS } from "../state/edit-actions.ts";
@@ -5,10 +6,24 @@ import { TEXT_SCALES } from "../state/settings.ts";
 import { texts } from "../texts/en.ts";
 import { AccountButton } from "./account-button.tsx";
 import { IconButton } from "./common.tsx";
+import { Logo } from "./logo.tsx";
 import { SearchBox } from "./search-box.tsx";
 
-/** Where the style sheet hides the button for duplicates, the menu has it. */
+/** Where the style sheet hides the button for duplicates, and where it holds the text at `NARROW_TEXT_SCALE` or below. */
 const NARROW = "(max-width: 1000px)";
+const NARROW_TEXT_SCALE = 1.1;
+
+function useIsNarrow(): boolean {
+  const [isNarrow, setIsNarrow] = useState(() => matchMedia(NARROW).matches);
+  useEffect(() => {
+    const query = matchMedia(NARROW);
+    const follow = () => setIsNarrow(query.matches);
+    follow();
+    query.addEventListener("change", follow);
+    return () => query.removeEventListener("change", follow);
+  }, []);
+  return isNarrow;
+}
 
 export function TopBar() {
   const { right, menu, dialog, isSignedIn, showNormalPage, lists, openList, files } = useApp();
@@ -17,7 +32,10 @@ export function TopBar() {
   };
   return (
     <header class="topbar">
-      <span class="brand">{texts.brand}</span>
+      <span class="brand">
+        <Logo />
+        {texts.brand}
+      </span>
       <SearchBox />
       <span class="spacer" />
       <TextSize />
@@ -95,9 +113,11 @@ function HistoryButton() {
 
 function TextSize() {
   const { settings, messages } = useApp();
-  const step = TEXT_SCALES.indexOf(settings.textScale.value);
+  const largest = useIsNarrow() ? NARROW_TEXT_SCALE : Math.max(...TEXT_SCALES);
+  const scales = TEXT_SCALES.filter((scale) => scale <= largest);
+  const step = scales.indexOf(Math.min(settings.textScale.value, largest));
   const change = (offset: number) => {
-    const scale = TEXT_SCALES[step + offset];
+    const scale = scales[step + offset];
     if (!scale) return;
     settings.textScale.value = scale;
     messages.say(texts.textSize(Math.round(scale * 100)));
@@ -108,7 +128,7 @@ function TextSize() {
       class="icon"
       title={label}
       aria-label={label}
-      disabled={!TEXT_SCALES[step + offset]}
+      disabled={!scales[step + offset]}
       onClick={() => change(offset)}
     >
       {sign}

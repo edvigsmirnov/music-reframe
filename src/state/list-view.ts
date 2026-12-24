@@ -17,7 +17,7 @@ export class ListView {
   readonly sort = signal<Sort | null>(null);
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly focusedId = signal<string | null>(null);
-  /** The rows on screen order: filtered and sorted. */
+  /** The rows in the order on screen, filtered and sorted. */
   readonly rows: ReadonlySignal<NumberedEntry[]>;
   /** The selected rows on screen, in their order there. */
   readonly selectedEntries: ReadonlySignal<Entry[]>;

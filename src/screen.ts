@@ -33,6 +33,7 @@ export function openScreen() {
   document.documentElement.append(host, hidePage);
 
   let pageButton: HTMLButtonElement | null = null;
+  let pageNotice: HTMLElement | null = null;
 
   return {
     root,
@@ -43,7 +44,9 @@ export function openScreen() {
     show(isShown: boolean) {
       root.hidden = !isShown;
       document.documentElement.classList.toggle(SHOWN_CLASS, isShown);
-      if (isShown) pageButton?.remove();
+      if (!isShown) return;
+      pageButton?.remove();
+      pageNotice?.remove();
     },
     /** A button over the normal page that leads back to our screen. */
     offerWayBack(label: string, hint: string, goBack: () => void) {
@@ -55,13 +58,15 @@ export function openScreen() {
       pageButton.addEventListener("click", goBack);
       shadow.append(pageButton);
     },
-    /** A line over the normal page that leaves by itself. */
+    /** A line over the normal page that leaves by itself, or with that page. */
     sayOnPage(text: string) {
+      pageNotice?.remove();
       const notice = document.createElement("p");
       notice.className = "page-notice";
       notice.role = "status";
       notice.textContent = text;
       shadow.append(notice);
+      pageNotice = notice;
       setTimeout(() => notice.remove(), PAGE_NOTICE_MS);
     },
   };

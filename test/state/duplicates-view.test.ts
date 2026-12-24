@@ -132,6 +132,16 @@ test("nothing is ticked before the playlist is read once more, nor when that fai
   assert.deepEqual([ticked(), view.checking.value], [[], { done: 0, total: 1 }]);
 });
 
+test("reading again while the page opens reads the playlists after it, also those with a fresh copy", async () => {
+  const { view, youtube } = await setUp("A");
+  const { requests } = youtube;
+  const readings = () => requests.filter(({ body }) => body.browseId === "VLA").length;
+  const before = readings();
+  const opening = view.open();
+  await Promise.all([opening, view.readAgain(), view.readAgain()]);
+  assert.equal(readings() - before, 1);
+});
+
 test("copies in a playlist that had none before can be ticked once it is read", async () => {
   const { view, playlists, youtube, compare } = await setUp(ACROSS_ALL);
   await compare();

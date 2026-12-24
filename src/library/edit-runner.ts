@@ -75,16 +75,40 @@ export class EditRunner {
   /** Finds out what an interrupted step did after all, so that it can be taken back. */
   async settle(course: StepCourse): Promise<void> {
     if (course.isDone || !course.idsBefore) return;
-    if (course.step.kind === "insert") {
-      const insertion = course as StepCourse<"insert">;
-      this.#matchAdded(insertion, (await this.#read(course.step.playlistId)).entries);
-    }
+    if (course.step.kind === "insert") await this.#findAdded(course as StepCourse<"insert">);
     if (course.step.kind === "create") await this.#findCreated(course as StepCourse<"create">);
-    if (course.step.kind === "remove") {
-      const present = new Set(idsOf((await this.#read(course.step.playlistId)).entries));
-      course.removed = course.removed?.filter(({ entryId }) => !present.has(entryId)) ?? null;
+    if (course.step.kind === "remove") await this.#keepRemoved(course as StepCourse<"remove">);
+    if (course.step.kind === "delete") {
+      const { playlistId } = course.step;
+      const isDeleted = await this.#lookUntil(async () => !(await this.#isListed(playlistId)));
+      if (!isDeleted) course.removed = null;
     }
-    if (course.step.kind === "delete" && (await this.#isListed(course.step.playlistId))) course.removed = null;
+  }
+
+  /** Looks again until it is there, for as long as an answer can be from before the edit; false when it never is. */
+  async #lookUntil(isThere: () => Promise<boolean>): Promise<boolean> {
+    const { clock } = this.#parts;
+    for (const end = clock.now() + READ_LAG_MS; ; await clock.wait(READ_AGAIN_MS)) {
+      if (await isThere()) return true;
+      if (clock.now() >= end) return false;
+    }
+  }
+
+  async #findAdded(course: StepCourse<"insert">): Promise<void> {
+    await this.#lookUntil(async () => {
+      this.#matchAdded(course, (await this.#read(course.step.playlistId)).entries);
+      return insertedEntries(course).every(({ entryId }) => course.newIds[entryId]);
+    });
+  }
+
+  /** Leaves only the rows in `removed` that are gone. */
+  async #keepRemoved(course: StepCourse<"remove">): Promise<void> {
+    const planned = course.removed ?? [];
+    await this.#lookUntil(async () => {
+      const present = new Set(idsOf((await this.#read(course.step.playlistId)).entries));
+      course.removed = planned.filter(({ entryId }) => !present.has(entryId));
+      return course.removed.length === planned.length;
+    });
   }
 
   #insert = async (course: StepCourse<"insert">, save: () => Promise<void>) => {
@@ -186,6 +210,7 @@ export class EditRunner {
         if (!arrived.has(song.videoId) && wanted.delete(row(entryId))) staying.push(entryId);
       }
     }
+    const isGone = ({ entries: rows }: Playlist) => !rows.some(({ entryId }) => wanted.has(entryId));
     let playlist = await this.#readOnce(playlistId);
     const present = new Set(idsOf(playlist.entries));
     course.leftOut = staying.filter((id) => present.has(row(id)));
@@ -198,10 +223,9 @@ export class EditRunner {
         for (const some of parts(rowsLeft(), ROWS_PER_REQUEST)) {
           await this.#write(() => this.#parts.youtube.removeRows(this.#playlistId(playlistId), some));
         }
-        const isGone = ({ entries: rows }: Playlist) => !rows.some(({ entryId }) => wanted.has(entryId));
         playlist = await this.#readUntil(playlistId, isGone);
       } catch (error) {
-        playlist = await this.#lookAgain(playlistId, error, tries);
+        playlist = await this.#lookAgain(playlistId, error, tries, isGone);
       }
     }
   };
@@ -222,22 +246,30 @@ export class EditRunner {
       const target = wantedOrder(current);
       const moves = planMoves(current, target);
       if (!moves.length) return;
+      const isReached = ({ entries }: Playlist) => entries.every(({ entryId }, index) => entryId === target[index]);
       try {
         for (const some of parts(moves, MOVES_PER_REQUEST)) {
           await this.#write(() => this.#parts.youtube.moveRows(this.#playlistId(playlistId), some));
         }
-        const isReached = ({ entries }: Playlist) => entries.every(({ entryId }, index) => entryId === target[index]);
         playlist = await this.#readUntil(playlistId, isReached);
       } catch (error) {
-        playlist = await this.#lookAgain(playlistId, error, tries);
+        playlist = await this.#lookAgain(playlistId, error, tries, isReached);
       }
     }
   }
 
   /** The playlist for the next try of a removal or an order, which do no harm twice; throws when no try is left. */
-  async #lookAgain(playlistId: string, error: unknown, tries: number): Promise<Playlist> {
+  async #lookAgain(
+    playlistId: string,
+    error: unknown,
+    tries: number,
+    shows: (playlist: Playlist) => boolean,
+  ): Promise<Playlist> {
     if (tries >= TRIES || isSignInMissing(error)) throw error;
-    return this.#read(playlistId);
+    const isAnswered = error instanceof RefusedRequest || error instanceof EditNotShown;
+    if (isAnswered) return this.#read(playlistId);
+    // A request without an answer may have been carried out, which the playlist can show late.
+    return this.#readUntil(playlistId, shows).catch(() => this.#read(playlistId));
   }
 
   #changeHead = async (course: StepCourse<"head">, save: () => Promise<void>) => {
@@ -280,17 +312,16 @@ export class EditRunner {
   async #findCreated(course: StepCourse<"create">): Promise<void> {
     const { step, newIds, idsBefore } = course;
     if (newIds[step.playlistId]) return;
-    const { youtube, ids, clock } = this.#parts;
-    for (const end = clock.now() + READ_LAG_MS; ; await clock.wait(READ_AGAIN_MS)) {
+    const { youtube, ids } = this.#parts;
+    await this.#lookUntil(async () => {
       const found = (await youtube.playlistList()).find(
         ({ id, title }) => title === step.title && !idsBefore?.includes(id),
       );
-      if (found) {
-        newIds[step.playlistId] = found.id;
-        ids.addPlaylist(step.playlistId, found.id);
-      }
-      if (found || clock.now() >= end) return;
-    }
+      if (!found) return false;
+      newIds[step.playlistId] = found.id;
+      ids.addPlaylist(step.playlistId, found.id);
+      return true;
+    });
   }
 
   #delete = async (course: StepCourse<"delete">, save: () => Promise<void>) => {
@@ -330,7 +361,8 @@ export class EditRunner {
     const sent: Song[] = [];
     try {
       for (const song of songs) {
-        if (likes.saved(song) === like || course.leftOut.includes(song.videoId)) continue;
+        // Sent whatever like is known: the one kept with the edit is as old as the edit, and a like does no harm twice.
+        if (course.leftOut.includes(song.videoId)) continue;
         try {
           await this.#write(() => likes.send(song, like));
           sent.push(song);

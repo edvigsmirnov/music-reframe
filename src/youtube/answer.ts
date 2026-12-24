@@ -8,6 +8,11 @@ export class UnreadableAnswer extends Error {
   }
 }
 
+/** YouTube Music has no such page: what stood there was deleted, or is private. */
+export class MissingPage extends UnreadableAnswer {
+  override name = "MissingPage";
+}
+
 /** YouTube Music answered that it does not do what was asked. */
 export class RefusedRequest extends Error {
   /** The number of the error; 200 for a request that arrived well and was still not carried out. */
@@ -87,6 +92,24 @@ export function findPart(value: unknown, key: string): unknown {
   }
   return undefined;
 }
+
+/** For a page that somebody can delete: YouTube Music then answers with a page without contents, not with an error. */
+export function needPage(answer: unknown, what: string) {
+  if (part(answer, "contents") === undefined) throw new MissingPage(what);
+}
+
+const COLUMNS = ["contents", "twoColumnBrowseResultsRenderer"];
+
+/** The section with the head of a page with two columns, such as an album or a playlist. */
+export const headSection = (answer: unknown) =>
+  list(answer, ...COLUMNS, "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents")[0];
+
+/** The sections beside the head of such a page, one of them with the songs. */
+export const songSections = (answer: unknown) =>
+  list(answer, ...COLUMNS, "secondaryContents", "sectionListRenderer", "contents");
+
+/** The way from a row of music to its head. */
+export const SHELF_HEAD = ["header", "musicCarouselShelfBasicHeaderRenderer"];
 
 const FIRST_TAB = ["contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content"];
 

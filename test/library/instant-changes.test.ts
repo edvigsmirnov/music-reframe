@@ -79,3 +79,22 @@ test("two refused changes in a row show what YouTube Music confirmed last", asyn
   await Promise.all([first, second]);
   assert.equal(changes.of("song"), "none");
 });
+
+test("a third change waits for the second although the first has ended", async () => {
+  const changes = new InstantChanges<string>();
+  const { sent, send, request, settle } = heldRequests();
+  const first = changes.make("song", "none", "like", send("like"));
+  const second = changes.make("song", "like", "dislike", send("dislike"));
+  (await request(0)).confirm();
+  await first;
+  const third = changes.make("song", "dislike", "none", send("none"));
+  await settle();
+  assert.deepEqual(
+    sent.map(({ name }) => name),
+    ["like", "dislike"],
+  );
+  (await request(1)).confirm();
+  (await request(2)).confirm();
+  await Promise.all([second, third]);
+  assert.equal(changes.of("song"), "none");
+});

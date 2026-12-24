@@ -1,6 +1,7 @@
 // Opens Chromium with the built extension on the real page and hands over the mouse, keys and screenshots.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ const EXTENSION = join(import.meta.dirname, "../dist");
 const PROFILES = join(homedir(), "snap/chromium/common");
 /** Chrome writes here where it listens while "Allow remote debugging" is on at chrome://inspect/#remote-debugging. */
 const CHROME_ADDRESS_FILE = join(homedir(), ".config/google-chrome/DevToolsActivePort");
-const KEPT = join(homedir(), ".cache/music-reframe");
+const CHECK_FOLDER = join(homedir(), ".cache/music-reframe");
 const OPEN_LIMIT_MS = 20_000;
 
 type Reply = Record<string, unknown> & {
@@ -110,9 +111,11 @@ async function control({ send, listen }: Tools) {
         for (const type of ["mousePressed", "mouseReleased"])
           await send("Input.dispatchMouseEvent", { type, x, y, button, clickCount, modifiers });
     },
-    /** Presses a key named as in `KeyboardEvent.key`, with its number of old for keys that type nothing. */
+    /** Presses a key named as in `KeyboardEvent.key`. A key such as Enter or an arrow needs its `keyCode` too. */
     async key(key: string, { keyCode = 0, modifiers = 0 } = {}) {
-      const text = key.length === 1 && modifiers === 0 ? key : undefined;
+      // Chromium sends a form on the sign that Enter types.
+      const typed = key === "Enter" ? "\r" : key;
+      const text = typed.length === 1 && modifiers === 0 ? typed : undefined;
       const event = { key, text, modifiers, windowsVirtualKeyCode: keyCode };
       await send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
@@ -125,16 +128,28 @@ async function control({ send, listen }: Tools) {
 }
 
 /** Opens a Chromium of its own, signed out. `extension: null` opens the normal page without ours. */
-export async function openBrowser({ port, extension = EXTENSION }: { port: number; extension?: string | null }) {
+export async function openBrowser({ extension = EXTENSION }: { extension?: string | null } = {}) {
   const profile = mkdtempSync(join(PROFILES, "music-reframe-check-"));
   const own = extension
     ? [`--load-extension=${extension}`, "--disable-features=DisableLoadExtensionCommandLineSwitch"]
     : [];
   const flags = ["--headless=new", "--mute-audio", "--window-size=1440,900", "--lang=en-US", "--no-first-run"];
   const playing = "--autoplay-policy=no-user-gesture-required";
-  const debug = [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`];
-  spawn("/snap/bin/chromium", [...flags, playing, ...debug, ...own, "about:blank"], { stdio: "ignore" });
+  // With port 0 Chromium takes a free one and writes it into its profile.
+  const debug = [`--user-data-dir=${profile}`, "--remote-debugging-port=0"];
+  const chromium = spawn("/snap/bin/chromium", [...flags, playing, ...debug, ...own, "about:blank"], {
+    stdio: "ignore",
+  });
+  const ended = once(chromium, "exit");
+  const removeProfile = () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  // A check that ends by an error does not close its browser.
+  const stop = () => {
+    chromium.kill("SIGKILL");
+    removeProfile();
+  };
+  process.once("exit", stop);
 
+  const port = await waitFor(async () => readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
   type Tab = { type: string; webSocketDebuggerUrl: string };
   const ask = async (path: string) => (await fetch(`http://127.0.0.1:${port}${path}`)).json();
   const tab = await waitFor(async () => ((await ask("/json")) as Tab[]).find(({ type }) => type === "page"));
@@ -157,8 +172,9 @@ export async function openBrowser({ port, extension = EXTENSION }: { port: numbe
     async close() {
       const browser = await openTools(version.webSocketDebuggerUrl as string);
       browser.send("Browser.close");
-      await sleep(1500);
-      rmSync(profile, { recursive: true, force: true });
+      await ended;
+      process.off("exit", stop);
+      removeProfile();
     },
   };
 }
@@ -209,8 +225,8 @@ const openBesideCode = (url: string) => `(async () => {
 export async function openUserChrome(addressFile = CHROME_ADDRESS_FILE) {
   const [port, path] = readFileSync(addressFile, "utf8").trim().split("\n");
   const chrome = await openTools(`ws://127.0.0.1:${port}${path}`);
-  mkdirSync(KEPT, { recursive: true });
-  const made = new MadePlaylists(join(KEPT, "made-playlists.json"));
+  mkdirSync(CHECK_FOLDER, { recursive: true });
+  const made = new MadePlaylists(join(CHECK_FOLDER, "made-playlists.json"));
   const stopped: string[] = [];
   const tabs: string[] = [];
   let helper: (Tools & { targetId: string }) | undefined;
