@@ -1378,6 +1378,22 @@ input:is([type="search"], [type="text"]):focus {
   border-radius: 50%;
   background: var(--text);
 }
+/* Firefox has names of its own for these parts, and a browser drops a whole rule over one name it does not know. */
+.player input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--muted) var(--filled, 0%), #3a3a41 var(--filled, 0%));
+}
+.player input:hover:enabled::-moz-range-track {
+  background: linear-gradient(to right, var(--accent) var(--filled, 0%), #3a3a41 var(--filled, 0%));
+}
+.player input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--text);
+}
 .player input:disabled {
   opacity: 0.4;
   cursor: default;
