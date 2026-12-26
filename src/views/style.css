@@ -224,8 +224,8 @@ input:is([type="search"], [type="text"]):focus {
 }
 .search {
   position: relative;
-  /* It gives way first, before any word of the buttons beside it is cut. */
-  flex: 0 1000 calc(460 * var(--u));
+  /* It gives way first. A smaller factor takes a fraction of a pixel from the buttons beside it, which cuts their words. */
+  flex: 0 100000 calc(460 * var(--u));
   min-width: calc(120 * var(--u));
   margin-left: calc(6 * var(--u));
 }
@@ -1480,6 +1480,9 @@ input:is([type="search"], [type="text"]):focus {
 @media (max-width: 860px) {
   .brand {
     display: none;
+  }
+  .topbar .text-button {
+    padding-inline: calc(5 * var(--u));
   }
 }
 @media (max-width: 900px) {
