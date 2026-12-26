@@ -92,9 +92,11 @@ export function ListHead({ view }: { view: ListView }) {
           </button>
           {isComplete &&
             (view.sort.value ? <SaveSortingButton view={view} /> : <DuplicatesButton playlist={playlist} />)}
-          <FilterField filter={filter} />
-          <RowSizeButton group="songs" />
-          <IconButton icon="more" label={texts.menuOf(place.kind)} onClick={openMenu} />
+          <span class="list-tools">
+            <FilterField filter={filter} />
+            <RowSizeButton group="songs" />
+            <IconButton icon="more" label={texts.menuOf(place.kind)} onClick={openMenu} />
+          </span>
         </>
       )}
     </Head>

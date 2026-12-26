@@ -452,8 +452,17 @@ input:is([type="search"], [type="text"]):focus {
   font-size: calc(12 * var(--u));
   color: var(--muted);
 }
+/* Gives way to the title first, and moves to a line of its own as a whole. */
+.list-tools {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  flex: 0 9999 auto;
+  min-width: calc(178 * var(--u));
+}
 .song-filter {
   flex: 0 1 calc(190 * var(--u));
+  min-width: 0;
 }
 .list-sections {
   padding: 0 calc(16 * var(--u)) calc(8 * var(--u));
@@ -665,6 +674,10 @@ input:is([type="search"], [type="text"]):focus {
   }
   .list-head .titles {
     flex: 1 1 calc(100% - calc(80 * var(--u)));
+  }
+  .list-tools {
+    flex: 1 1 calc(140 * var(--u));
+    min-width: 0;
   }
   .song-filter {
     flex: 1 1 calc(50 * var(--u));
@@ -1519,6 +1532,11 @@ dialog h2 {
   display: flex;
   flex-wrap: wrap;
   gap: calc(4 * var(--u));
+}
+.choices .pill {
+  border-radius: calc(14 * var(--u));
+  text-align: start;
+  white-space: normal;
 }
 .keys {
   display: grid;

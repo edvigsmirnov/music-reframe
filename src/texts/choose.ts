@@ -1,8 +1,9 @@
 import type { Language } from "./language.ts";
 import { en } from "./languages/en.ts";
+import { ru } from "./languages/ru.ts";
 
 /** The lists by the code of their language. */
-export const LANGUAGES: Readonly<Record<string, Language>> = { en };
+export const LANGUAGES: Readonly<Record<string, Language>> = { en, ru };
 
 /** Languages that use the list of another code: `nb` is Norwegian Bokmål, which YouTube Music calls `no`. */
 const SAME_LANGUAGE: Readonly<Record<string, string>> = { nb: "no", "es-US": "es-419" };
