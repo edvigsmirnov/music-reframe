@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { basename } from "node:path";
 import { test } from "node:test";
 import { LANGUAGES } from "../../src/texts/choose.ts";
 import type { Language } from "../../src/texts/language.ts";
 import { en } from "../../src/texts/languages/en.ts";
+
+/** Holds one list in each file, named after the code of its language. */
+const LIST_FOLDER = new URL("../../src/texts/languages/", import.meta.url);
 
 /** Whole numbers whose forms differ in some language. */
 const COUNTS = [...Array(201).keys(), 1_000, 1_000_000];
@@ -39,6 +44,17 @@ function neededPaths(code: string): Set<string> {
       return isPlural(parent) ? forms.map((form) => `${parent}.${form}`) : [path];
     }),
   );
+}
+
+for (const file of readdirSync(LIST_FOLDER)) {
+  const code = basename(file, ".ts");
+
+  test(`the list in "${file}" is the one for "${code}" and for no other language`, async () => {
+    const exported: Record<string, Language> = await import(new URL(file, LIST_FOLDER).href);
+    const lists = Object.values(exported);
+    const codes = Object.keys(LANGUAGES).filter((each) => lists.includes(LANGUAGES[each] as Language));
+    assert.deepEqual(codes, [code]);
+  });
 }
 
 for (const [code, language] of Object.entries<Language>(LANGUAGES)) {

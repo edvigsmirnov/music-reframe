@@ -455,7 +455,7 @@ export const km: Language = {
     savedQueue: "ជួរដែលបានរក្សាទុក",
     savedQueueFrom: "{title}, ជួរដែលបានរក្សាទុក",
     refusedSongs: { other: "YouTube Music មិនបានទទួលចម្រៀង {count} បទទេ" },
-    stayingSongs: { other: "មិនបានផ្លាស់ទីចម្រៀង {count} បទទេ ព្រោះកម្រងចម្រៀងផ្សេងទៀតលែងមានវាហើយ" },
+    stayingSongs: { other: "មិនបានផ្លាស់ទីចម្រៀង {count} បទទេ ព្រោះកម្រងចម្រៀងមួយទៀតលែងមានវាហើយ" },
     keptPlaylist: "កម្រងចម្រៀងនៅដដែល ព្រោះវាមានចម្រៀង",
     addedSongs: { other: "បានបញ្ចូលចម្រៀង {count} បទទៅក្នុង “{title}”" },
     presentSongs: { other: "{count} បទមានរួចហើយ" },

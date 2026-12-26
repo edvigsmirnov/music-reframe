@@ -507,8 +507,8 @@ export const sw: Language = {
       other: "YouTube Music haikukubali nyimbo {count}",
     },
     stayingSongs: {
-      one: "wimbo {count} haukuhamishwa, kwa sababu haupo tena katika orodha nyingine ya kucheza",
-      other: "nyimbo {count} hazikuhamishwa, kwa sababu hazipo tena katika orodha nyingine ya kucheza",
+      one: "wimbo {count} haukuhamishwa, kwa sababu haupo tena katika orodha ile nyingine ya kucheza",
+      other: "nyimbo {count} hazikuhamishwa, kwa sababu hazipo tena katika orodha ile nyingine ya kucheza",
     },
     keptPlaylist: "orodha ya kucheza inabaki, kwa sababu ina nyimbo",
     addedSongs: {

@@ -41,7 +41,7 @@ export const eu: Language = {
   rightColumn: "Xehetasunak eta ilara",
   queue: "Ilara",
   queueFrom: "Iturburua: {title}",
-  queueEmpty: "Oraindik ez da ezer erreproduzitzen ari.Egin klik bikoitza abesti batean erreproduzitzeko.",
+  queueEmpty: "Oraindik ez da ezer erreproduzitzen ari. Egin klik bikoitza abesti batean erreproduzitzeko.",
   queueEnd: "Ez dago ezer hurrengo. Arrastatu abestiak hona, edo hasi nahasketa bat abesti baten menutik.",
   autoplay: "Erreproduzitu antzeko abestiak ilara amaitzean",
   clearQueue: "Garbitu",

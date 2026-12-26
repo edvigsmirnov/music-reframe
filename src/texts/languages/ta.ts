@@ -524,10 +524,10 @@ export const ta: Language = {
       other: "“{title}” இலிருந்து {count} நகல்கள் அகற்றப்பட்டன",
     },
     removedDuplicatesAcross: {
-      one: "{playlists} இலிருந்து {count} நகல் அகற்றப்பட்டது",
-      other: "{playlists} இலிருந்து {count} நகல்கள் அகற்றப்பட்டன",
+      one: "{playlists} {count} நகல் அகற்றப்பட்டது",
+      other: "{playlists} {count} நகல்கள் அகற்றப்பட்டன",
     },
-    severalPlaylists: { one: "{count} பிளேலிஸ்ட்", other: "{count} பிளேலிஸ்ட்கள்" },
+    severalPlaylists: { one: "{count} பிளேலிஸ்ட்டிலிருந்து", other: "{count} பிளேலிஸ்ட்களிலிருந்து" },
     savedSorting: {
       title: "“{title}” தலைப்பின் வரிசையில் சேமிக்கப்பட்டது",
       artist: "“{title}” கலைஞரின் வரிசையில் சேமிக்கப்பட்டது",

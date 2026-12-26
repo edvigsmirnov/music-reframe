@@ -86,7 +86,7 @@ export const gu: Language = {
   addedToQueue: { one: "કતારમાં {count} ગીત ઉમેર્યું", other: "કતારમાં {count} ગીતો ઉમેર્યા" },
   nothingToPlay: "અહીં ચલાવવા માટે કોઈ ગીત નથી.",
   songsUnread: "હાલમાં આ સૂચિના બધા ગીતો વાંચી શકાતા નથી.",
-  undo: "છેલ્લો ફેરફાર રદ કરો",
+  undo: "ફેરફાર રદ કરો",
   radio: "મિક્સ",
   startRadio: "મિક્સ શરૂ કરો",
   radioOf: "{title} મિક્સ",
