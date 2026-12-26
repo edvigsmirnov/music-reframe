@@ -1,9 +1,28 @@
 import type { Language } from "./language.ts";
+import { de } from "./languages/de.ts";
 import { en } from "./languages/en.ts";
+import { es } from "./languages/es.ts";
+import { es419 } from "./languages/es-419.ts";
+import { fr } from "./languages/fr.ts";
+import { frCA } from "./languages/fr-CA.ts";
+import { it } from "./languages/it.ts";
+import { pt } from "./languages/pt.ts";
+import { ptPT } from "./languages/pt-PT.ts";
 import { ru } from "./languages/ru.ts";
 
 /** The lists by the code of their language. */
-export const LANGUAGES: Readonly<Record<string, Language>> = { en, ru };
+export const LANGUAGES: Readonly<Record<string, Language>> = {
+  de,
+  en,
+  es,
+  "es-419": es419,
+  fr,
+  "fr-CA": frCA,
+  it,
+  pt,
+  "pt-PT": ptPT,
+  ru,
+};
 
 /** Languages that use the list of another code: `nb` is Norwegian Bokmål, which YouTube Music calls `no`. */
 const SAME_LANGUAGE: Readonly<Record<string, string>> = { nb: "no", "es-US": "es-419" };
