@@ -5,11 +5,14 @@ import { bg } from "./languages/bg.ts";
 import { bn } from "./languages/bn.ts";
 import { bs } from "./languages/bs.ts";
 import { cs } from "./languages/cs.ts";
+import { da } from "./languages/da.ts";
 import { de } from "./languages/de.ts";
 import { el } from "./languages/el.ts";
 import { en } from "./languages/en.ts";
 import { es } from "./languages/es.ts";
 import { es419 } from "./languages/es-419.ts";
+import { et } from "./languages/et.ts";
+import { fi } from "./languages/fi.ts";
 import { fr } from "./languages/fr.ts";
 import { frCA } from "./languages/fr-CA.ts";
 import { gu } from "./languages/gu.ts";
@@ -17,18 +20,23 @@ import { hi } from "./languages/hi.ts";
 import { hr } from "./languages/hr.ts";
 import { hu } from "./languages/hu.ts";
 import { id } from "./languages/id.ts";
+import { is } from "./languages/is.ts";
 import { it } from "./languages/it.ts";
 import { ja } from "./languages/ja.ts";
 import { km } from "./languages/km.ts";
 import { kn } from "./languages/kn.ts";
 import { ko } from "./languages/ko.ts";
 import { lo } from "./languages/lo.ts";
+import { lt } from "./languages/lt.ts";
+import { lv } from "./languages/lv.ts";
 import { mk } from "./languages/mk.ts";
 import { ml } from "./languages/ml.ts";
 import { mr } from "./languages/mr.ts";
 import { ms } from "./languages/ms.ts";
 import { my } from "./languages/my.ts";
 import { ne } from "./languages/ne.ts";
+import { nl } from "./languages/nl.ts";
+import { no } from "./languages/no.ts";
 import { or } from "./languages/or.ts";
 import { pa } from "./languages/pa.ts";
 import { pl } from "./languages/pl.ts";
@@ -41,6 +49,7 @@ import { sk } from "./languages/sk.ts";
 import { sl } from "./languages/sl.ts";
 import { sq } from "./languages/sq.ts";
 import { sr } from "./languages/sr.ts";
+import { sv } from "./languages/sv.ts";
 import { ta } from "./languages/ta.ts";
 import { te } from "./languages/te.ts";
 import { th } from "./languages/th.ts";
@@ -60,11 +69,14 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   bn,
   bs,
   cs,
+  da,
   de,
   el,
   en,
   es,
   "es-419": es419,
+  et,
+  fi,
   fr,
   "fr-CA": frCA,
   gu,
@@ -72,18 +84,23 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   hr,
   hu,
   id,
+  is,
   it,
   ja,
   km,
   kn,
   ko,
   lo,
+  lt,
+  lv,
   mk,
   ml,
   mr,
   ms,
   my,
   ne,
+  nl,
+  no,
   or,
   pa,
   pl,
@@ -97,6 +114,7 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   sq,
   sr,
   "sr-Latn": serbianInLatin(sr),
+  sv,
   ta,
   te,
   th,
