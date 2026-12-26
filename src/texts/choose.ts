@@ -2,6 +2,7 @@ import type { Language } from "./language.ts";
 import { af } from "./languages/af.ts";
 import { am } from "./languages/am.ts";
 import { as } from "./languages/as.ts";
+import { az } from "./languages/az.ts";
 import { be } from "./languages/be.ts";
 import { bg } from "./languages/bg.ts";
 import { bn } from "./languages/bn.ts";
@@ -25,18 +26,23 @@ import { gu } from "./languages/gu.ts";
 import { hi } from "./languages/hi.ts";
 import { hr } from "./languages/hr.ts";
 import { hu } from "./languages/hu.ts";
+import { hy } from "./languages/hy.ts";
 import { id } from "./languages/id.ts";
 import { is } from "./languages/is.ts";
 import { it } from "./languages/it.ts";
 import { ja } from "./languages/ja.ts";
+import { ka } from "./languages/ka.ts";
+import { kk } from "./languages/kk.ts";
 import { km } from "./languages/km.ts";
 import { kn } from "./languages/kn.ts";
 import { ko } from "./languages/ko.ts";
+import { ky } from "./languages/ky.ts";
 import { lo } from "./languages/lo.ts";
 import { lt } from "./languages/lt.ts";
 import { lv } from "./languages/lv.ts";
 import { mk } from "./languages/mk.ts";
 import { ml } from "./languages/ml.ts";
+import { mn } from "./languages/mn.ts";
 import { mr } from "./languages/mr.ts";
 import { ms } from "./languages/ms.ts";
 import { my } from "./languages/my.ts";
@@ -62,6 +68,7 @@ import { te } from "./languages/te.ts";
 import { th } from "./languages/th.ts";
 import { tr } from "./languages/tr.ts";
 import { uk } from "./languages/uk.ts";
+import { uz } from "./languages/uz.ts";
 import { vi } from "./languages/vi.ts";
 import { zhCN } from "./languages/zh-CN.ts";
 import { zhHK } from "./languages/zh-HK.ts";
@@ -74,6 +81,7 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   af,
   am,
   as,
+  az,
   be,
   bg,
   bn,
@@ -97,18 +105,23 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   hi,
   hr,
   hu,
+  hy,
   id,
   is,
   it,
   ja,
+  ka,
+  kk,
   km,
   kn,
   ko,
+  ky,
   lo,
   lt,
   lv,
   mk,
   ml,
+  mn,
   mr,
   ms,
   my,
@@ -135,6 +148,7 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   th,
   tr,
   uk,
+  uz,
   vi,
   "zh-CN": zhCN,
   "zh-HK": zhHK,
