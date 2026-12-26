@@ -1,12 +1,6 @@
 import type { Problem } from "../../library/youtube-music.ts";
 import { texts } from "../../texts/en.ts";
-import { Empty } from "../common.tsx";
-
-const TryAgain = ({ retry }: { retry: () => void }) => (
-  <button type="button" class="pill" onClick={retry}>
-    {texts.tryAgain}
-  </button>
-);
+import { Empty, TryAgain } from "../common.tsx";
 
 type NoticeProps = { problem: Problem | null; isComplete: boolean; retry: () => void };
 

@@ -5,8 +5,8 @@ import { Likes } from "../../src/library/likes.ts";
 import { Playlists } from "../../src/library/playlists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { canDismiss, EditActions } from "../../src/state/edit-actions.ts";
-import { Messages } from "../../src/state/messages.ts";
 import { RightSide } from "../../src/state/right-side.ts";
+import { ScreenMessages } from "../../src/state/screen-messages.ts";
 import { texts } from "../../src/texts/en.ts";
 import type { Song } from "../../src/youtube/types.ts";
 import { MemoryStore } from "../memory-store.ts";
@@ -46,7 +46,7 @@ async function setUp() {
     return { playlists, likes, edits };
   };
   const { playlists, likes, edits } = openTab();
-  const messages = new Messages();
+  const messages = new ScreenMessages();
   const right = new RightSide();
   const lists = { isOpen: ({ id }: { id: string }) => id === "A" };
   const editing = new EditActions({

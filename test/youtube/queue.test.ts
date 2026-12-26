@@ -46,7 +46,10 @@ test("an offer among the songs of a radio is left out", () => {
 
 test("the next part of a radio is read like the first", () => {
   const { items, next } = readRadio(recordedAnswer("signed-out-radioNext"));
-  assert.ok(items[0]?.title);
+  assert.deepEqual(
+    items.map(({ title }) => title),
+    ["text2", "text11", "text16"],
+  );
   assert.match(next ?? "", /^id\d+$/);
 });
 

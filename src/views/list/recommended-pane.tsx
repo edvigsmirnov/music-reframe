@@ -8,7 +8,7 @@ import { toggled } from "../../state/settings.ts";
 import { texts } from "../../texts/en.ts";
 import type { Shelf } from "../../youtube/shelves.ts";
 import type { Found } from "../../youtube/types.ts";
-import { Empty, IconButton } from "../common.tsx";
+import { Empty, IconButton, TryAgain } from "../common.tsx";
 import { FoundRows } from "../small-rows.tsx";
 import { Head, RowSizeButton } from "./list-head.tsx";
 import { LoadingRows, Notice, Unreadable } from "./list-states.tsx";
@@ -237,10 +237,7 @@ function PartWaiting({ problem, retry }: { problem: PartState<unknown>["problem"
   if (!problem) return <p class="block-note">{texts.loading}…</p>;
   return (
     <p class="block-note">
-      {texts.detailProblems[problem]}{" "}
-      <button type="button" class="pill" onClick={retry}>
-        {texts.tryAgain}
-      </button>
+      {texts.detailProblems[problem]} <TryAgain retry={retry} />
     </p>
   );
 }

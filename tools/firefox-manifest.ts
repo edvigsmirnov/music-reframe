@@ -10,7 +10,7 @@ export function firefoxManifest<Manifest extends { minimum_chrome_version: strin
       gecko: {
         id: "music-reframe@music-reframe",
         strict_min_version: `${MIN_FIREFOX}.0`,
-        data_collection_permissions: { required: ["none"] },
+        data_collection_permissions: { required: ["searchTerms"] },
       },
     },
   };

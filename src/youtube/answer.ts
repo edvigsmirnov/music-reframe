@@ -71,14 +71,20 @@ export function runsText(value: unknown): string | null {
   return joined === "" ? null : joined;
 }
 
-/** The number at the start of a text such as "1,240 songs". */
+/** The number in a text such as "1,240 songs"; some languages put it last. */
 export function readCount(value: string | null): number | null {
-  const digits = value?.match(/^\d[\d.,\s]*/)?.[0].replace(/\D/g, "");
+  const digits = value?.match(/(?<!\S)\d[\d.,\s]*/)?.[0].replace(/\D/g, "");
   return digits ? Number(digits) : null;
 }
 
 export function need<Part>(found: Part | null | undefined, what: string): Part {
   if (found === null || found === undefined) throw new UnreadableAnswer(what);
+  return found;
+}
+
+/** For the rows of a list: without them the list would look empty, and an edit planned on that would damage a playlist. */
+export function needList(found: unknown, what: string): unknown[] {
+  if (!Array.isArray(found)) throw new UnreadableAnswer(what);
   return found;
 }
 
@@ -134,6 +140,8 @@ export function picture(value: unknown): string | null {
 
 /** The token for the next part of a list: song lists end with an item that holds it, grids keep it beside the items. */
 export function nextToken(shelf: unknown, items: unknown[]): string | null {
-  const itemToken = text(findPart(part(items.at(-1), "continuationItemRenderer"), "continuationCommand"), "token");
-  return itemToken ?? text(shelf, "continuations", 0, "nextContinuationData", "continuation");
+  const lastItem = part(items.at(-1), "continuationItemRenderer");
+  // Without its token the list would end here and count as complete.
+  if (lastItem) return need(text(findPart(lastItem, "continuationCommand"), "token"), "the way to the rest of a list");
+  return text(shelf, "continuations", 0, "nextContinuationData", "continuation");
 }

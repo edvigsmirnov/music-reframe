@@ -2,13 +2,13 @@ import type { Playlist, Playlists } from "../library/playlists.ts";
 import { dayAt } from "../rules/days.ts";
 import { playlistTable } from "../rules/playlist-table.ts";
 import { texts } from "../texts/en.ts";
-import type { Messages } from "./messages.ts";
+import type { ScreenMessages } from "./screen-messages.ts";
 
 export type SaveFile = (name: string, table: string) => void;
 
 type Parts = {
   playlists: Pick<Playlists, "list" | "playlist" | "open" | "refreshList">;
-  messages: Messages;
+  messages: ScreenMessages;
   saveFile: SaveFile;
 };
 
@@ -23,7 +23,7 @@ export class PlaylistFiles {
   /** Saves one playlist with the changes under way. */
   async save(playlistId: string): Promise<void> {
     const { messages, saveFile } = this.#parts;
-    const playlist = await this.#read(playlistId);
+    const playlist = await messages.holdDuring(texts.readingSongs, this.#read(playlistId));
     if (!playlist) return messages.say(texts.playlistNotSaved);
     saveFile(`${playlist.title}.csv`, playlistTable([playlist], texts.tableHeads));
     messages.say(texts.savedToFile(playlist.title));

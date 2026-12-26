@@ -47,6 +47,17 @@ test("a search that failed is asked again when it is opened again", async () => 
   assert.ok(found?.some((each) => each.kind === "artist" && each.item.name === "Odd Harbour"));
 });
 
+test("a search whose next results did not come is asked again when it is opened again", async () => {
+  const { youtube, search } = setUp();
+  await search.open("odd harbour", "song");
+  youtube.failNext("/search", "refuse");
+  await search.more("odd harbour", "song");
+  assert.equal(search.results("odd harbour", "song").value.problem, "unreachable");
+  await search.open("odd harbour", "song");
+  const { found, problem } = search.results("odd harbour", "song").value;
+  assert.deepEqual([found?.length, problem], [FOUND_PER_ANSWER, null]);
+});
+
 test("a search without results is an empty list, not a problem", async () => {
   const { search } = setUp();
   await search.open("no such words", null);

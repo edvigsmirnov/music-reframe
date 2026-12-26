@@ -6,8 +6,8 @@ import { Playlists } from "../../src/library/playlists.ts";
 import { SongLists } from "../../src/library/song-lists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { Player } from "../../src/player/player.ts";
-import { Messages } from "../../src/state/messages.ts";
 import { QueueActions } from "../../src/state/queue-actions.ts";
+import { ScreenMessages } from "../../src/state/screen-messages.ts";
 import { texts } from "../../src/texts/en.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
@@ -28,7 +28,7 @@ async function setUp() {
   const artists = new Artists(music, store, "account");
   const songLists = new SongLists(new Playlists(music, store, "account"), albums, artists);
   const player = new Player(youtube);
-  const messages = new Messages();
+  const messages = new ScreenMessages();
   const { songs } = await music.album(made.id);
   return {
     youtube,
@@ -74,6 +74,16 @@ test("an album that was never open is read and added as a whole", async () => {
   await actions.addPlace({ kind: "album", id: made.id }, "end");
   assert.deepEqual(queued(), [0, ...songs.keys()]);
   assert.equal(messages.current.value?.text, texts.addedToQueue(songs.length));
+});
+
+test("a message tells that the songs are read, and goes when they play in an empty queue", async () => {
+  const { youtube, actions, messages, made, songs, queued } = await setUp();
+  const { answer } = youtube.holdAnswers();
+  const adding = actions.addPlace({ kind: "album", id: made.id }, "end");
+  assert.equal(messages.current.value?.text, texts.readingSongs);
+  answer();
+  await adding;
+  assert.deepEqual([queued(), messages.current.value], [[...songs.keys()], null]);
 });
 
 test("a playlist whose reading breaks off after the first songs does not join the queue, and a message says so", async () => {

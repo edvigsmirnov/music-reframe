@@ -13,8 +13,8 @@ function Tile() {
   useLayoutEffect(() => {
     const place = () => placeVideo(tile.current?.getBoundingClientRect() ?? null);
     const observer = new ResizeObserver(place);
-    if (tile.current) observer.observe(tile.current);
-    // A change of the window's height moves the tile without a change of its size.
+    // The tile stands at the end of the sidebar, whose height can change without a change of the tile's size.
+    for (const element of [tile.current, tile.current?.parentElement]) if (element) observer.observe(element);
     addEventListener("resize", place);
     return () => {
       observer.disconnect();

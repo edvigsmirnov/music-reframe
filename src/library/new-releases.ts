@@ -3,11 +3,14 @@ import { type Day, dayAt, daysBefore, yearBefore, yearOf } from "../rules/days.t
 import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { Album, AlbumInfo } from "../youtube/types.ts";
 import type { Albums } from "./albums.ts";
+import { readAllReleases } from "./artists.ts";
 import type { Follows } from "./follows.ts";
 import type { LibraryPlaces } from "./library-places.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
+/** The page of an artist shows the start of each row of releases, which holds all that came out within these days. */
+const PAGE_ENOUGH_MS = 7 * DAY_MS;
 const ARTISTS_AT_ONCE = 2;
 /** From an artist read for the first time, only releases of the last days count as new to the user. */
 const NEW_AT_FIRST_DAYS = 14;
@@ -152,16 +155,21 @@ export class NewReleases {
     });
   }
 
-  /** Adds what the page of the artist lists and is not known yet. Gives the reason when it could not be read. */
+  /** Adds the releases of the artist that are not known yet. Gives the reason when they could not be read. */
   async #readArtist(artistId: string): Promise<Problem | null> {
     try {
       const page = await this.#youtube.artist(artistId);
       const firstYear = yearOf(yearBefore(this.#today()));
-      const isFirstTime = !this.#stored.value.knownArtistIds.includes(artistId);
+      const { readAt, knownArtistIds } = this.#stored.value;
+      const isFirstTime = !knownArtistIds.includes(artistId);
+      const needsAll = isFirstTime || this.#now() - (readAt[artistId] ?? 0) >= PAGE_ENOUGH_MS;
+      const releases = needsAll ? await readAllReleases(this.#youtube, page) : page.releases;
+      const onPage = new Set(page.releases.map(({ id }) => id));
       let isWhole = true;
       const listed = new Map<string, Release>();
-      for (const { id, year } of page.releases) {
-        if (year !== null && year < firstYear) continue;
+      for (const { id, year } of releases) {
+        // A full list goes back to the first release, so one without a year counts only when the page shows it too.
+        if (year === null ? !onPage.has(id) : year < firstYear) continue;
         const known = this.#stored.value.releases.find(({ album }) => album.id === id);
         const release = known ?? (await this.#date(id, isFirstTime));
         if (release) listed.set(id, release);

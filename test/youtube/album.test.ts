@@ -19,6 +19,16 @@ test("a recorded album gives what its head says", () => {
   assert.equal(songs.length, 5);
 });
 
+for (const written of ["1997", "1997年", "1997.", "1997. g.", "1997 г."]) {
+  test(`the year of an album written as "${written}" is read, and its kind too`, () => {
+    const translated = structuredClone(answer);
+    const head = findPart(translated, "musicResponsiveHeaderRenderer") as Record<string, unknown>;
+    head.subtitle = { runs: [{ text: "Album" }, { text: " • " }, { text: written }] };
+    const { kind, year } = readAlbum(translated, "MPREone");
+    assert.deepEqual([kind, year], ["Album", 1997]);
+  });
+}
+
 test("a song that names its own artist keeps it, as on a compilation", () => {
   const compilation = structuredClone(answer);
   const guest = { text: "Guest", navigationEndpoint: { browseEndpoint: { browseId: "UCguest" } } };

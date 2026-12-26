@@ -8,7 +8,7 @@ import type { Player } from "../player/player.ts";
 import type { MusicPlace } from "../rules/places.ts";
 import { texts } from "../texts/en.ts";
 import type { RadioStart, Song } from "../youtube/types.ts";
-import type { Messages } from "./messages.ts";
+import type { ScreenMessages } from "./screen-messages.ts";
 
 type Parts = {
   player: Player;
@@ -16,7 +16,7 @@ type Parts = {
   songLists: SongLists;
   albums: Albums;
   artists: Artists;
-  messages: Messages;
+  messages: ScreenMessages;
 };
 
 /** What the user does to the queue from anywhere on screen, each with a message, since the queue can be folded. */
@@ -40,7 +40,7 @@ export class QueueActions {
   async addPlace(place: MusicPlace, where: "next" | "end"): Promise<void> {
     const { songLists, messages } = this.#parts;
     const list = songLists.of(place);
-    await list.open();
+    await messages.holdDuring(texts.readingSongs, list.open());
     const { playlist, isComplete } = list.content.value;
     if (!playlist || !isComplete) return messages.say(texts.songsUnread);
     await this.add(

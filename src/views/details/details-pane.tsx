@@ -1,14 +1,11 @@
-import { type ComponentChildren, createContext, Fragment, type RefObject } from "preact";
-import { useContext, useLayoutEffect, useRef } from "preact/hooks";
-import type { Problem } from "../../library/youtube-music.ts";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
 import { texts } from "../../texts/en.ts";
-import type { Shelf } from "../../youtube/shelves.ts";
-import { Empty, IconButton } from "../common.tsx";
-import { FoundRows } from "../small-rows.tsx";
+import { IconButton } from "../common.tsx";
 import { AlbumDetail } from "./album-detail.tsx";
 import { ArtistDetail } from "./artist-detail.tsx";
+import { ScrollBox } from "./detail-parts.tsx";
 import { HistoryDetail } from "./history-detail.tsx";
 import { MoodDetail } from "./mood-detail.tsx";
 import { PlaylistDetail } from "./playlist-detail.tsx";
@@ -24,15 +21,6 @@ const BODIES = {
   mood: MoodDetail,
   history: HistoryDetail,
 };
-
-const ScrollBox = createContext<RefObject<HTMLElement | null> | null>(null);
-
-/** The element that scrolls the opened detail. */
-export function useScrollBox(): RefObject<HTMLElement | null> {
-  const box = useContext(ScrollBox);
-  if (!box) throw new Error("a detail is drawn outside its pane");
-  return box;
-}
 
 /** The upper part of the right column: what is opened beside the list. */
 export function DetailsPane({ open }: { open: OpenDetail }) {
@@ -95,32 +83,3 @@ function DetailBody({ open }: { open: OpenDetail }) {
     </div>
   );
 }
-
-/** Stands in for content that is not there yet, or that cannot be read. */
-export function Waiting({ problem, retry }: { problem: Problem | null; retry: () => void }) {
-  if (!problem) return <Empty>{texts.loading}…</Empty>;
-  return (
-    <Empty>
-      <p>{texts.detailProblems[problem]}</p>
-      <button type="button" class="pill" onClick={retry}>
-        {texts.tryAgain}
-      </button>
-    </Empty>
-  );
-}
-
-export const Group = ({ title, children }: { title: string; children?: ComponentChildren }) => (
-  <div class="group">
-    <b>{title}</b>
-    <span class="spacer" />
-    {children}
-  </div>
-);
-
-export const Shelves = ({ shelves }: { shelves: Shelf[] }) =>
-  shelves.map(({ title, found }) => (
-    <Fragment key={title}>
-      <Group title={title} />
-      <FoundRows source={title} found={found} />
-    </Fragment>
-  ));

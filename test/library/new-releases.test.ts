@@ -7,7 +7,7 @@ import { LibraryPlaces } from "../../src/library/library-places.ts";
 import { NewReleases } from "../../src/library/new-releases.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { MemoryStore } from "../memory-store.ts";
-import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+import { PretendYouTube, pageAskedBy } from "../pretend/pretend-youtube.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const START = new Date(2026, 11, 23, 12).getTime();
@@ -67,6 +67,45 @@ test("at the first reading only releases of the last two weeks are new", async (
   assert.deepEqual(idsOf(newReleases.unseen.value), [recent]);
 });
 
+test("the first reading finds the releases that the page of the artist leaves out", async () => {
+  const { youtube, artist, start } = setUp();
+  const { albums, songs } = youtube.music;
+  const model = albums.find((album) => album.artist === artist);
+  const song = model?.songs[0];
+  assert.ok(model && song, "the artist has an album with a song");
+  const made = Array.from({ length: 9 }, (_, index) => {
+    const releasedOn = `2026-0${index + 1}-01`;
+    const album = { ...model, id: `MPREb_many${index}`, title: `Many ${index}`, year: 2026, releasedOn };
+    album.songs = [{ ...song, id: `many-${index}`, album }];
+    return album;
+  });
+  albums.push(...made);
+  songs.push(...made.flatMap((album) => album.songs));
+  const { newReleases } = start();
+  await newReleases.read();
+  assert.deepEqual(new Set(idsOf(newReleases.releases.value)), new Set(made.map(({ id }) => id)));
+});
+
+for (const [days, listsRead] of [
+  [6, false],
+  [7, true],
+] as const) {
+  test(`an artist read ${days} days ago is read ${listsRead ? "with" : "without"} the full lists of releases`, async () => {
+    const { youtube, artist, clock, start } = setUp();
+    const { newReleases } = start();
+    await newReleases.read();
+    const before = youtube.requests.length;
+    clock.time += days * DAY_MS;
+    await newReleases.read();
+    const pages = youtube.requests.slice(before).map(({ body }) => String(body.browseId));
+    assert.ok(pages.includes(artist.id), "the artist is read again");
+    assert.equal(
+      pages.some((page) => page.startsWith(`MPAD${artist.id}`)),
+      listsRead,
+    );
+  });
+}
+
 test("a release found later is new, however long ago it came out", async () => {
   const { publish, clock, start } = setUp();
   const { newReleases } = start();
@@ -85,7 +124,7 @@ for (const unreadable of ["artist", "album"] as const) {
     const { newReleases } = start();
     const { call } = youtube;
     const withoutPage: typeof call = async (name, send) => {
-      const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+      const browseId = pageAskedBy(send);
       const answer = await call(name, send);
       return browseId === unreadableId ? ("{}" as typeof answer) : answer;
     };
@@ -156,7 +195,7 @@ test("an artist followed during a reading is read right after it", async () => {
   const { call } = youtube;
   const [asked, released] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   youtube.call = async (name, send) => {
-    if ((send as { body?: { browseId?: string } } | null)?.body?.browseId === artist.id) {
+    if (pageAskedBy(send) === artist.id) {
       asked.resolve();
       await released.promise;
     }
@@ -177,7 +216,7 @@ test("a reading without an answer says so, and the next one brings the releases"
   const { newReleases } = start();
   const { call } = youtube;
   youtube.call = async (name, send) => {
-    if ((send as { body?: { browseId?: string } } | null)?.body?.browseId === artist.id) throw new Error("no answer");
+    if (pageAskedBy(send) === artist.id) throw new Error("no answer");
     return call(name, send);
   };
   await newReleases.read();

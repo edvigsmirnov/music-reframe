@@ -239,6 +239,17 @@ test("the rest of a list goes between its first songs and those added meanwhile"
   assert.deepEqual(queued(), [0, 20, 1, 2, 3, 4, 21]);
 });
 
+test("a song dropped between the first songs of a list, and one of them moved, stay there when the rest arrives", async () => {
+  const { player, songs, queued, inPage } = await setUp();
+  await player.playFrom(songs.slice(0, 5), 0, SOURCE, true);
+  await player.insert([songs[20] as Song], 3);
+  await player.move(5, 1);
+  assert.deepEqual(queued(), [0, 4, 1, 2, 20, 3]);
+  await player.extend(songs.slice(0, 7), SOURCE);
+  assert.deepEqual(queued(), [0, 4, 1, 2, 20, 3, 5, 6]);
+  assert.deepEqual(inPage(), queued());
+});
+
 test("without repeat the music stops after the last song", async () => {
   const { page, player, songs, settled } = await setUp();
   await player.playFrom(songs.slice(0, 2), 1, SOURCE);
@@ -437,6 +448,30 @@ for (const place of [6, 2]) {
     assert.deepEqual(inPage().slice(0, 3), [place, place + 1, place + 2]);
   });
 }
+
+for (const [name, count, repeats] of [
+  ["a long queue", 40, 0],
+  ["a repeated queue whose first song it is", 25, 1],
+] as const) {
+  test(`the last song the page holds of ${name} keeps our queue when it is chosen there`, async () => {
+    const { page, player, songs, settled, inPage } = await setUp();
+    await player.playFrom(songs.slice(0, count), 0, SOURCE);
+    for (let press = 0; press < repeats; press++) await player.switchRepeat();
+    page.goTo(page.songs.length - 1);
+    await settled();
+    assert.deepEqual([player.queue.value?.songs.length, player.queue.value?.source], [count, SOURCE]);
+    assert.deepEqual(inPage().slice(0, 3), repeats ? [0, 1, 2] : [25, 26, 27]);
+  });
+}
+
+test("one song of our queue started alone on the normal page takes the place of our queue", async () => {
+  const context = await setUp();
+  const { player, songs, settled, queued } = context;
+  await player.playFrom(songs.slice(0, 30), 0, SOURCE);
+  chooseInPage(context, [20]);
+  await settled();
+  assert.deepEqual([queued(), player.queue.value?.source], [[20], null]);
+});
 
 test("a queue of the page that is told late does not take the place of a song started meanwhile", async () => {
   const { youtube, page, player, songs, queued } = await setUp();

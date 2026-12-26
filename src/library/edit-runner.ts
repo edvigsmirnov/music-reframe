@@ -32,7 +32,7 @@ export class EditNotShown extends Error {}
 
 const idsOf = (entries: Entry[]) => entries.map(({ entryId }) => entryId);
 
-function parts<Item>(items: Item[], size: number): Item[][] {
+function chunks<Item>(items: Item[], size: number): Item[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
     items.slice(index * size, (index + 1) * size),
   );
@@ -120,7 +120,7 @@ export class EditRunner {
     if (!step.keepsRepeats) this.#leaveOutPresent(course, before.entries);
     const isMissing = ({ entryId }: Entry) => !newIds[entryId];
     await save();
-    for (const some of parts(insertedEntries(course).filter(isMissing), ROWS_PER_REQUEST)) {
+    for (const some of chunks(insertedEntries(course).filter(isMissing), ROWS_PER_REQUEST)) {
       await this.#addSome(course, some);
       await save();
     }
@@ -216,11 +216,15 @@ export class EditRunner {
     course.leftOut = staying.filter((id) => present.has(row(id)));
     const rowsLeft = () => playlist.entries.filter(({ entryId }) => wanted.has(entryId));
     course.idsBefore ??= idsOf(playlist.entries);
-    course.removed ??= rowsLeft();
+    // Since an earlier try the other playlist can have lost songs or got them, so other rows stay and others go.
+    const stayingIds = new Set(course.leftOut.map(row));
+    const removed = (course.removed ?? []).filter(({ entryId }) => !stayingIds.has(entryId));
+    const removedIds = new Set(idsOf(removed));
+    course.removed = [...removed, ...rowsLeft().filter(({ entryId }) => !removedIds.has(entryId))];
     await save();
     for (let tries = 1; rowsLeft().length; tries++) {
       try {
-        for (const some of parts(rowsLeft(), ROWS_PER_REQUEST)) {
+        for (const some of chunks(rowsLeft(), ROWS_PER_REQUEST)) {
           await this.#write(() => this.#parts.youtube.removeRows(this.#playlistId(playlistId), some));
         }
         playlist = await this.#readUntil(playlistId, isGone);
@@ -248,7 +252,7 @@ export class EditRunner {
       if (!moves.length) return;
       const isReached = ({ entries }: Playlist) => entries.every(({ entryId }, index) => entryId === target[index]);
       try {
-        for (const some of parts(moves, MOVES_PER_REQUEST)) {
+        for (const some of chunks(moves, MOVES_PER_REQUEST)) {
           await this.#write(() => this.#parts.youtube.moveRows(this.#playlistId(playlistId), some));
         }
         playlist = await this.#readUntil(playlistId, isReached);

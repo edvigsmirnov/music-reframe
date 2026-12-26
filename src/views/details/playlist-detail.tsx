@@ -8,7 +8,7 @@ import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, SongRow } from "../small-rows.tsx";
 import { dropMark, useSongDrop } from "../song-drop.ts";
 import { readRange, useVisibleRows } from "../visible-rows.ts";
-import { useScrollBox, Waiting } from "./details-pane.tsx";
+import { useScrollBox, Waiting } from "./detail-parts.tsx";
 
 /** A second playlist beside the open list. */
 export function PlaylistDetail({ open }: { open: OpenDetail }) {

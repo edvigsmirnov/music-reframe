@@ -21,6 +21,17 @@ test("a menu opens at the pointer, or below the button a key pressed", () => {
   assert.deepEqual(placeOf(menu.current.value), [40, 60]);
 });
 
+test("a click that opens a menu goes no further: no menu of the page, none of the part around the button", () => {
+  const click = new Event("contextmenu", { bubbles: true, cancelable: true });
+  Object.defineProperties(click, {
+    clientX: { value: 10 },
+    clientY: { value: 20 },
+    currentTarget: { value: { getBoundingClientRect: () => ({ left: 40, bottom: 60 }) } },
+  });
+  new Menu().open(click as MouseEvent, []);
+  assert.deepEqual([click.defaultPrevented, click.cancelBubble], [true, true]);
+});
+
 test("the choice of a playlist stands where its menu stood, and has the songs once they are read", async () => {
   const menu = new Menu();
   menu.open(clickAt(10, 20), []);

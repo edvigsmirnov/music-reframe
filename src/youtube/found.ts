@@ -117,19 +117,38 @@ function readFound({ title, endpoint, line, columns, cover, playButton }: Row, s
 
 /** The line of an album reads "Single • A & B • 2019"; an artist's own page leaves out the artist, and often the kind. */
 function readAlbumLine(parts: unknown[][]): Pick<AlbumInfo, "kind" | "artists" | "year"> {
-  const texts = parts.map((runs) => lineText([runs]));
-  const year = readYear(texts);
-  const others = parts.filter((_, index) => texts[index] !== String(year));
+  // An artist can be named like a year, but the name is a link or stands before the year.
+  const years = parts.map((runs) => (runs.some(pageId) ? null : readYear(lineText([runs]))));
+  const yearPlace = years.findLastIndex((year) => year !== null);
+  const others = parts.filter((_, index) => index !== yearPlace);
   const isKind = others[0] !== undefined && !others[0].some(pageId);
   return {
     kind: isKind ? lineText(others.slice(0, 1)) : null,
     artists: readArtists(others[isKind ? 1 : 0] ?? []),
-    year,
+    year: years[yearPlace] ?? null,
   };
 }
 
+/** A row that lacks a part counts as unreadable, so that the others are still read. */
+function orUnreadable(read: () => ReadRow): ReadRow {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof UnreadableAnswer) return "unreadable";
+    throw error;
+  }
+}
+
 /** A row of search results or suggestions. */
-export function readFoundRow(item: unknown, saysKind: boolean): ReadRow {
+export const readFoundRow = (item: unknown, saysKind: boolean) => orUnreadable(() => readRow(item, saysKind));
+
+/** A tile of a shelf or a grid. */
+export const readFoundTile = (item: unknown) => orUnreadable(() => readTile(item));
+
+/** The large card YouTube Music shows for its best result. */
+export const readFoundCard = (card: unknown) => orUnreadable(() => readCard(card));
+
+function readRow(item: unknown, saysKind: boolean): ReadRow {
   const row = need(part(item, "musicResponsiveListItemRenderer"), "a search result");
   const columns = readColumns(row);
   const play = part(row, "overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer");
@@ -146,10 +165,8 @@ export function readFoundRow(item: unknown, saysKind: boolean): ReadRow {
   );
 }
 
-/** A tile of a shelf or a grid. */
-export function readFoundTile(item: unknown): ReadRow {
-  const tile = part(item, "musicTwoRowItemRenderer");
-  if (!tile) return "unreadable";
+function readTile(item: unknown): ReadRow {
+  const tile = need(part(item, "musicTwoRowItemRenderer"), "a tile");
   const line = list(tile, "subtitle", "runs");
   return readFound(
     {
@@ -164,8 +181,7 @@ export function readFoundTile(item: unknown): ReadRow {
   );
 }
 
-/** The large card YouTube Music shows for its best result. */
-export function readFoundCard(card: unknown): ReadRow {
+function readCard(card: unknown): ReadRow {
   const title = need(part(card, "title"), "the title of the best result");
   const line = list(card, "subtitle", "runs");
   return readFound(

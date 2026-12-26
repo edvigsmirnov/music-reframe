@@ -2,7 +2,7 @@ import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { Album } from "../youtube/types.ts";
 import { withoutLike } from "./without-like.ts";
-import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
+import { type Problem, reportProblem, type YouTubeMusic } from "./youtube-music.ts";
 
 const REQUESTS_AT_ONCE = 4;
 const TRY_AGAIN_MS = 60_000;
@@ -42,11 +42,13 @@ export class Albums {
 
   /**
    * For an album the user opens: it does not wait for the others, nor for a minute after a failure. It is there
-   * sooner when the playlist YouTube Music keeps for it is given.
+   * sooner when the playlist YouTube Music keeps for it is given. A known album shows at once, and is read again when
+   * songs of it are not available, since YouTube Music lists some albums before their release day.
    */
   async open(id: string, playlistId: string | null = null): Promise<void> {
     await this.#load([id]);
-    if (!this.#isKnown(id)) await this.read(id, playlistId);
+    const { album } = this.#get(id).value;
+    if (!album?.songs.every(({ isAvailable }) => isAvailable)) await this.read(id, playlistId);
   }
 
   /** Asks YouTube Music for an album again; the copy on screen stays until the answer is there. */
@@ -89,7 +91,10 @@ export class Albums {
 
   async #work() {
     this.#running++;
-    for (let id = this.#waiting.pop(); id; id = this.#waiting.pop()) await this.read(id);
+    for (let id = this.#waiting.pop(); id; id = this.#waiting.pop()) {
+      // The user can have opened an album while it waited.
+      if (!this.#isKnown(id)) await this.read(id);
+    }
     this.#running--;
   }
 
@@ -100,7 +105,7 @@ export class Albums {
       await this.#shelf.writeCopy(id, album);
     } catch (error) {
       this.#failedAt.set(id, this.#now());
-      this.#get(id).value = { ...this.#get(id).value, problem: problemOf(error) };
+      this.#get(id).value = { ...this.#get(id).value, problem: reportProblem(error) };
     }
   }
 

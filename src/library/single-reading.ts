@@ -1,5 +1,5 @@
 import type { Signal } from "@preact/signals";
-import { type Problem, problemOf } from "./youtube-music.ts";
+import { type Problem, reportProblem } from "./youtube-music.ts";
 
 type Readable<State> = { state: Signal<State>; reading?: Promise<void> };
 
@@ -17,7 +17,7 @@ export function readSingly<State extends { problem: Problem | null }>(
         known.state.value = state;
       },
       (error) => {
-        known.state.value = { ...known.state.value, problem: problemOf(error) };
+        known.state.value = { ...known.state.value, problem: reportProblem(error) };
       },
     )
     .finally(() => {

@@ -2,7 +2,7 @@ import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
 import { texts } from "../../texts/en.ts";
 import { Empty } from "../common.tsx";
-import { Shelves, Waiting } from "./details-pane.tsx";
+import { Shelves, Waiting } from "./detail-parts.tsx";
 
 /** The playlists of a mood or a genre. */
 export function MoodDetail({ open }: { open: OpenDetail }) {

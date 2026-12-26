@@ -74,7 +74,8 @@ export class SongLists {
       return { playlist: album && asPlaylist(album, album.songs), isComplete: album !== null, problem };
     });
     const open = () => this.#albums.open(id);
-    return { content, open, openStart: open, read: () => this.#albums.read(id) };
+    const openStart = () => waitFor(this.#albums.album(id), ({ album }) => album !== null, open());
+    return { content, open, openStart, read: () => this.#albums.read(id) };
   };
 
   /** All songs of an artist are a playlist YouTube Music keeps; an artist with few songs has only the top ones. */

@@ -199,7 +199,8 @@ async function openHelper(chrome: Awaited<ReturnType<typeof openTools>>) {
   await waitFor(async () => {
     const { result } = await tools.send("Runtime.evaluate", { expression: "typeof chrome.tabs?.createSplit" });
     return (result as { value?: string }).value === "function" || undefined;
-  }).catch(() => {
+  }).catch(async () => {
+    await chrome.send("Target.closeTarget", { targetId });
     throw new Error("the extension is not installed from dist/, or Chrome is older than 155");
   });
   return { ...tools, targetId: targetId as string };

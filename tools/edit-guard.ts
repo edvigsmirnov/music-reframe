@@ -20,12 +20,10 @@ const READING = new Set([
   "search",
 ]);
 
-type Header = { name: string; value: string };
 type Paused = {
   requestId: string;
-  request: { url: string; method: string; hasPostData?: boolean; postDataEntries?: { bytes?: string }[] };
+  request: { url: string; method: string; postDataEntries?: { bytes?: string }[] };
   responseStatusCode?: number;
-  responseHeaders?: Header[];
 };
 type Body = {
   playlistId?: unknown;

@@ -26,6 +26,11 @@ test("a row that opens the home page later stands first", () => {
   assert.equal(withHomeRows(first("a"), ["late", "a"].map(row), START)[0]?.id, "late");
 });
 
+test("rows that join the home page side by side keep their order there", () => {
+  const choices = withHomeRows(first("a", "b"), ["a", "late", "later", "b"].map(row), START);
+  assert.deepEqual(idsOf(choices), ["a", "late", "later", "releases", "b", "moods", "charts"]);
+});
+
 test("a row that is on the home page twice stands in the list once", () => {
   assert.deepEqual(idsOf(first("a", "a")), ["a", "releases", "moods", "charts"]);
 });

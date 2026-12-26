@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { findPart, list, UnreadableAnswer } from "../../src/youtube/answer.ts";
 import { readPlaylistList } from "../../src/youtube/library.ts";
 import { recordedAnswer, without } from "../answers.ts";
+import { pageRun } from "../pretend/answers.ts";
 
 const answer = recordedAnswer("signed-in-playlists");
 
@@ -21,6 +22,26 @@ test("the library lists its playlists without the tile for a new one", () => {
   );
   assert.equal(next, "id52");
 });
+
+for (const [line, count] of [
+  [{ text: "1,240 songs" }, 1240],
+  [{ text: "트랙 991개" }, 991],
+  [{ text: "Nyimbo 991" }, 991],
+  [{ text: "ශ්‍රව්‍ය ඛණ්ඩ 991ක්" }, 991],
+  [{ text: "Auto playlist" }, null],
+  [{ text: "Anna91" }, null],
+  [pageRun("DJ 99", "UCowner"), null],
+] as const) {
+  test(`a playlist with the line "${line.text}" has the number of songs ${count}`, () => {
+    const title = { runs: [pageRun("Rain", "VLPLrain")] };
+    const tile = { musicTwoRowItemRenderer: { title, subtitle: { runs: [line] } } };
+    const { items } = readPlaylistList({ continuationContents: { gridContinuation: { items: [tile] } } });
+    assert.deepEqual(
+      items.map(({ songCount }) => songCount),
+      [count],
+    );
+  });
+}
 
 test("a following part of the library is read the same way", () => {
   const [tile] = readPlaylistList(answer).items;

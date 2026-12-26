@@ -5,7 +5,7 @@ import { texts } from "../../texts/en.ts";
 import { Choices, Empty } from "../common.tsx";
 import { AlbumLink, ArtistLinks } from "../links.tsx";
 import { Card } from "../small-rows.tsx";
-import { Shelves, Waiting } from "./details-pane.tsx";
+import { Shelves, Waiting } from "./detail-parts.tsx";
 
 const PARTS = (["lyrics", "credits", "related"] as const).map((part) => ({
   choice: part,

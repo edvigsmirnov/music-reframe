@@ -4,7 +4,7 @@ import { Albums } from "../../src/library/albums.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { ALL_SONGS } from "../pretend/answers.ts";
-import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
+import { PretendYouTube, pageAskedBy, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 
 function setUp() {
   const youtube = new PretendYouTube();
@@ -51,6 +51,21 @@ test("at most four albums are asked for at the same time", async () => {
   assert.equal(youtube.requests.length, 4);
 });
 
+test("an album that is opened while it waits to be read is asked for once", async () => {
+  const { youtube, start, ids } = setUp();
+  const last = ids.at(-1);
+  assert.ok(last, "there is an album");
+  const albums = start();
+  const { pages, answer } = youtube.holdAnswers();
+  await albums.need(ids);
+  assert.equal(pages.includes(last), false);
+  const opening = albums.open(last);
+  answer();
+  await opening;
+  await youtube.settled();
+  assert.equal(pages.filter((page) => page === last).length, 1);
+});
+
 test("an album that is opened a second time is not asked for again", async () => {
   const { youtube, start, ids } = setUp();
   const [id] = ids as [string];
@@ -58,6 +73,22 @@ test("an album that is opened a second time is not asked for again", async () =>
   await albums.open(id);
   await albums.open(id);
   assert.equal(youtube.requests.filter(({ body }) => body.browseId === id).length, 1);
+});
+
+test("an album read before its release day has all its songs once it is opened after that day", async () => {
+  const { youtube, start } = setUp();
+  const made = youtube.music.albums.find(({ songs }) => songs.length > 2);
+  assert.ok(made, "an album has three songs");
+  youtube.music.videos.length = 0;
+  for (const [place, song] of made.songs.entries()) song.isAvailable = place === 0;
+  const playable = (albums: Albums) => albums.album(made.id).value.album?.songs.filter((song) => song.isAvailable);
+  const before = start();
+  await before.open(made.id);
+  assert.equal(playable(before)?.length, 1);
+  for (const song of made.songs) song.isAvailable = true;
+  const after = start();
+  await after.open(made.id);
+  assert.equal(playable(after)?.length, made.songs.length);
 });
 
 test("a refused album is asked for again after a minute, not before", async () => {
@@ -163,7 +194,7 @@ test("an album without videos opens although the answer for its playlist fails",
   youtube.music.videos.length = 0;
   const { call } = youtube;
   youtube.call = async (name, send) => {
-    const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+    const browseId = pageAskedBy(send);
     if (browseId?.startsWith("VL")) throw new Error("refused");
     return call(name, send);
   };
@@ -180,7 +211,7 @@ test("an album whose recordings do not arrive is asked for again at the next ope
   const { call } = youtube;
   let isRefusing = true;
   youtube.call = async (name, send) => {
-    const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+    const browseId = pageAskedBy(send);
     if (isRefusing && browseId?.startsWith("VL")) throw new Error("refused");
     return call(name, send);
   };
@@ -197,7 +228,7 @@ test("an album whose list of recordings has an unknown form opens with the video
   const albums = start();
   const { call } = youtube;
   youtube.call = async (name, send) => {
-    const { browseId } = (send as { body?: { browseId?: string } } | null)?.body ?? {};
+    const browseId = pageAskedBy(send);
     const answer = await call(name, send);
     return browseId?.startsWith("VL") ? ("{}" as typeof answer) : answer;
   };

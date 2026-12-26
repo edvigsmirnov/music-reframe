@@ -11,7 +11,7 @@ import { Icon } from "../icon.tsx";
 import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, PlaceRow, SongRow } from "../small-rows.tsx";
 import { AddMissing } from "./add-missing.tsx";
-import { Group, Waiting } from "./details-pane.tsx";
+import { Group, Waiting } from "./detail-parts.tsx";
 
 const ALL = "all";
 const VIDEOS = "videos";

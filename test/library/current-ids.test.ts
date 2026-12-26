@@ -10,6 +10,13 @@ test("a row that returned twice has its last id", () => {
   assert.equal(ids.row("list", "row"), "row-3");
 });
 
+test("a row that got its first id back leads to it", () => {
+  const ids = new CurrentIds();
+  ids.addRow("list", "row", "row-2");
+  ids.addRow("list", "row-2", "row");
+  assert.deepEqual([ids.row("list", "row"), ids.row("list", "row-2")], ["row", "row"]);
+});
+
 test("a row that keeps its id leads to itself", () => {
   const ids = new CurrentIds();
   ids.addRow("list", "row", "row");

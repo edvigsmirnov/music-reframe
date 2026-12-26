@@ -1,6 +1,5 @@
 {
   "name": "music-reframe",
-  "version": "1.0.0",
   "description": "A compact interface for YouTube Music",
   "license": "MIT",
   "private": true,

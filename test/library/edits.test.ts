@@ -163,6 +163,41 @@ test("a move tells how many songs stay because the other playlist lost them mean
   assert.deepEqual([leftOutCounts, edits.leftOutCounts(edit)], [[counts], counts]);
 });
 
+/** What happens to song b in the playlist B while a move of b and d from A to B has stopped, and what finishing gives. */
+const meanwhile: [name: string, atStart: string, later: string, finished: string][] = [
+  ["loses", "b", "", "abce"],
+  ["gets", "", "b", "ace"],
+];
+for (const [name, atStart, later, finished] of meanwhile) {
+  test(`undo of a move is exact although the other playlist ${name} a song before it is finished`, async () => {
+    const { youtube, edits, make, insert, remove, real, songOf, clock } = await setUp();
+    const inB = youtube.music.playlists.find(({ id }) => id === "B");
+    assert.ok(inB, "there is a playlist B");
+    const { entries } = inB;
+    const withSongs = (letters: string) => [
+      ...entries,
+      ...[...letters].map((letter) => ({ id: `B-${letter}`, song: songOf(letter) })),
+    ];
+    inB.entries = withSongs(`${atStart}d`);
+    const { call } = youtube;
+    youtube.call = (name, sent) => {
+      const isRemoval = JSON.stringify(sent).includes("ACTION_REMOVE_VIDEO");
+      return isRemoval ? Promise.reject(new Error("no answer")) : call(name, sent);
+    };
+    const edit = await make(remove("A", "bd", "B"), insert("B", "f"));
+    assert.deepEqual([edit.state, real("A")], ["stopped", "abcde"]);
+    youtube.call = call;
+    inB.entries = withSongs(`${later}d`);
+    await clock.wait(60_000);
+    await edits.finish(edit);
+    await edits.finished(edit);
+    assert.equal(real("A"), finished);
+    await edits.undo(edit);
+    await edits.finished(edits.all.value[0] as Edit);
+    assert.equal(real("A"), "abcde");
+  });
+}
+
 test("an undo tells how many songs it could not bring back", async () => {
   const { youtube, edits, leftOutCounts, make, remove, real, songOf } = await setUp();
   const edit = await make(remove("A", "ab"));
@@ -192,6 +227,18 @@ test("a song that could not be added to the other playlist stays where it was", 
   assert.ok(lost, "the song b is taken out of YouTube Music");
   await make(...steps);
   assert.deepEqual([real("A")?.replace("?", "b"), real("B")], ["abce", "vwxyzd"]);
+  assert.deepEqual(leftOutCounts, [{ refused: 1, staying: 0, keptPlaylists: 0 }]);
+});
+
+test("undo of a move leaves a song in the other playlist when its own does not take it back", async () => {
+  const { youtube, edits, leftOutCounts, make, insert, remove, real, songOf } = await setUp();
+  const edit = await make(insert("B", "bdf"), remove("A", "bd", "B"));
+  assert.deepEqual([real("A"), real("B")], ["ace", "vwxyzbdf"]);
+  const { songs } = youtube.music;
+  songs.splice(songs.indexOf(songOf("b")), 1);
+  await edits.undo(edit);
+  await edits.finished(edits.all.value[0] as Edit);
+  assert.deepEqual([real("A"), real("B")], ["acde", "vwxyzb"]);
   assert.deepEqual(leftOutCounts, [{ refused: 1, staying: 0, keptPlaylists: 0 }]);
 });
 
@@ -645,6 +692,26 @@ test("a song that cannot be liked does not keep the others from it", async () =>
   );
 });
 
+test("undo of likes leaves out the song that could not be liked", async () => {
+  const { youtube, edits, leftOutCounts, make, songOf } = await setUp();
+  const letters = [..."abc"];
+  for (const letter of letters) songOf(letter).like = "INDIFFERENT";
+  const { call } = youtube;
+  youtube.call = async (name, sent) => {
+    const isRefused = JSON.stringify(sent).includes(`"${songOf("b").id}"`);
+    return isRefused ? JSON.stringify(refusalAnswer(400)) : call(name, sent);
+  };
+  const songs = letters.map((letter) => entry(songOf(letter).id, { like: "none" }).song);
+  const edit = await make({ kind: "like", songs, like: "like" });
+  await edits.undo(edit);
+  await edits.finished(edits.all.value[0] as Edit);
+  assert.deepEqual(
+    letters.map((letter) => songOf(letter).like),
+    ["INDIFFERENT", "INDIFFERENT", "INDIFFERENT"],
+  );
+  assert.deepEqual(leftOutCounts, [{ refused: 1, staying: 0, keptPlaylists: 0 }]);
+});
+
 test("an order YouTube Music does not answer is tried three times", async () => {
   const { youtube, make, arrange, editRequests } = await setUp();
   for (let count = 0; count < 5; count++) youtube.failNext(EDIT, "refuse");
@@ -726,6 +793,21 @@ test("an edit goes on after its undo could not begin", async () => {
   assert.equal(real("A"), "abcdef");
 });
 
+test("an edit whose undo cannot be stored does not count as replaced", async () => {
+  const { store, edits, make, insert, openTab, real } = await setUp();
+  const addition = await make(insert("A", "f"));
+  const { set } = store;
+  store.set = async (records) => {
+    if (JSON.stringify(records).includes(`"undoes":"${addition.id}"`)) throw new Error("no room left");
+    await set.call(store, records);
+  };
+  await assert.rejects(edits.undo(addition, { isReplaced: true }), /no room left/);
+  const next = await openTab();
+  const seen = [edits, next.edits].map(({ all }) => all.value.map(({ state, isReplaced }) => [state, isReplaced]));
+  assert.deepEqual(seen, [[["done", false]], [["done", false]]]);
+  assert.equal(real("A"), "abcdef");
+});
+
 test("the history keeps the last 200 edits", async () => {
   const { store, edits, make, openTab, songOf } = await setUp();
   const { song } = entry(songOf("a").id);
@@ -745,9 +827,15 @@ test("the history keeps the last 200 edits", async () => {
   assert.deepEqual(await isStored(first), { inList: false, asRecord: false });
 });
 
+type Tab = { edits: Edits; close: () => void };
+
 /** Closes the tab at its request to `path`, which YouTube Music carries out or never gets. Resolves once it is closed. */
-async function closeTabAt(up: Awaited<ReturnType<typeof setUp>>, path: string, isCarriedOut: boolean, steps: Step[]) {
-  const { youtube, edits, close, openTab } = up;
+async function closeAt(
+  { youtube }: { youtube: PretendYouTube },
+  { edits, close }: Tab,
+  { path, isCarriedOut }: { path: string; isCarriedOut: boolean },
+  begin: (edits: Edits) => Promise<unknown>,
+) {
   const { promise: closed, resolve: reachPoint } = Promise.withResolvers<void>();
   const { call } = youtube;
   let isOpen = true;
@@ -759,15 +847,34 @@ async function closeTabAt(up: Awaited<ReturnType<typeof setUp>>, path: string, i
     reachPoint();
     return new Promise<never>(() => {});
   };
-  await edits.make("Interrupted", steps);
+  await begin(edits);
   await closed;
   close();
   youtube.call = call;
-  const next = await openTab();
+}
+
+/** Closes the first tab in the middle of an edit with these steps, and opens the next one. */
+async function closeTabAt(up: Awaited<ReturnType<typeof setUp>>, path: string, isCarriedOut: boolean, steps: Step[]) {
+  await closeAt(up, up, { path, isCarriedOut }, (edits) => edits.make("Interrupted", steps));
+  const next = await up.openTab();
   const [edit] = next.edits.all.value;
   assert.ok(edit, "the edit is in the history");
   assert.deepEqual([edit.state, edit.problem], ["stopped", "closed"]);
   return { next, edit };
+}
+
+for (const isCarriedOut of [false, true]) {
+  const point = isCarriedOut ? "after YouTube Music carried out" : "before it sent";
+  test(`an undo whose tab closed ${point} the removal takes the added songs out in the next tab`, async () => {
+    const up = await setUp();
+    const { next, edit } = await closeTabAt(up, "ACTION_ADD_VIDEO", true, [up.insert("A", "fg")]);
+    assert.equal(up.real("A"), "abcdefg");
+    await closeAt(up, next, { path: "ACTION_REMOVE_VIDEO", isCarriedOut }, (edits) => edits.undo(edit));
+    const { edits } = await up.openTab();
+    await edits.undo(edit);
+    await edits.finished(edits.all.value[0] as Edit);
+    assert.deepEqual([edits.all.value.map(({ state }) => state), up.real("A")], [["done", "undone"], "abcde"]);
+  });
 }
 
 for (const isCarriedOut of [false, true]) {
@@ -979,6 +1086,34 @@ test("a removal that one tab took back is not taken back again by another tab", 
   assert.deepEqual(
     edits.all.value.map(({ state }) => state),
     ["done", "undone"],
+  );
+});
+
+test("an undo whose tab closed after it stored the edit as undone counts as done", async () => {
+  const { store, edits, make, insert, close, openTab, real } = await setUp();
+  const addition = await make(insert("A", "f"));
+  const { promise: closed, resolve: reachPoint } = Promise.withResolvers<void>();
+  const { set } = store;
+  store.set = async (records) => {
+    await set.call(store, records);
+    if (!JSON.stringify(records).includes('"state":"undone"')) return;
+    store.set = () => {
+      reachPoint();
+      return new Promise<never>(() => {});
+    };
+  };
+  await edits.undo(addition);
+  await closed;
+  close();
+  store.set = set;
+  const next = await openTab();
+  assert.equal(real("A"), "abcde");
+  assert.deepEqual(
+    next.edits.all.value.map(({ state, problem }) => [state, problem]),
+    [
+      ["done", null],
+      ["undone", null],
+    ],
   );
 });
 

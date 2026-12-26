@@ -72,6 +72,9 @@ const LYRICS = [
 ];
 const LIKES = { "/like/like": "LIKE", "/like/dislike": "DISLIKE", "/like/removelike": "INDIFFERENT" } as const;
 
+/** The page a call to the link asks for; undefined when the call asks for none. */
+export const pageAskedBy = (send: unknown) => (send as { body?: { browseId?: string } } | null)?.body?.browseId;
+
 /** The token for the part of a library list after the one that starts at `from`. */
 function nextToken(name: string, all: unknown[], from: number): string | null {
   const end = from + LIBRARY_PER_ANSWER;
@@ -114,7 +117,7 @@ export class PretendYouTube implements PageLink {
     const { promise, resolve } = Promise.withResolvers<void>();
     const { call } = this;
     this.call = async (name, send) => {
-      if (name === "request") pages.push((send as Calls["request"]["send"]).body.browseId);
+      if (name === "request") pages.push(pageAskedBy(send));
       await promise;
       return call(name, send);
     };

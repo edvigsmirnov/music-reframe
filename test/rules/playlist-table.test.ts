@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { playlistTable } from "../../src/rules/playlist-table.ts";
+import { readEntry } from "../../src/youtube/song.ts";
 import type { Song } from "../../src/youtube/types.ts";
 import { entry, named } from "../made-songs.ts";
+import { column, runs } from "../pretend/answers.ts";
 
 const HEADS = ["Playlist", "Title", "Artists", "Album", "Length", "Address"];
 const ADDRESS = "https://music.youtube.com/watch?v=v1";
@@ -32,6 +34,13 @@ test("an empty playlist adds no row", () => {
 test("a row tells the artists, the album and the length", () => {
   const facts = { title: "Creep", artists: [named("Radiohead")], album: named("Pablo Honey"), seconds: 239 };
   assert.equal(rowOf("Rain", facts), `Rain,Creep,Radiohead,Pablo Honey,3:59,${ADDRESS}`);
+});
+
+test("a deleted video has no address", () => {
+  const row = { flexColumns: [column(runs({ text: "[Deleted video]" }))] };
+  const deleted = readEntry({ musicResponsiveListItemRenderer: row }, 0);
+  const [, line] = playlistTable([{ title: "Rain", entries: [deleted] }], HEADS).split("\r\n");
+  assert.equal(line, "Rain,[Deleted video],,,,");
 });
 
 for (const [name, title, cell] of [

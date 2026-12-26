@@ -42,7 +42,6 @@ import { ALL_EDITS, EditActions, type OwnRows } from "./edit-actions.ts";
 import { LibraryView } from "./library-view.ts";
 import { ListView } from "./list-view.ts";
 import { Menu } from "./menu.ts";
-import { Messages } from "./messages.ts";
 import { type BrowserHistory, OpenLists } from "./open-lists.ts";
 import { translateAddress } from "./page-address.ts";
 import { PlaylistFiles, type SaveFile } from "./playlist-files.ts";
@@ -51,6 +50,7 @@ import { Reactions } from "./reactions.ts";
 import { RecommendedView } from "./recommended-view.ts";
 import { ReleasesView } from "./releases-view.ts";
 import { type Detail, type DetailKind, RightSide } from "./right-side.ts";
+import { ScreenMessages } from "./screen-messages.ts";
 import { SearchField } from "./search-field.ts";
 import type { Settings } from "./settings.ts";
 
@@ -95,7 +95,7 @@ export type App = {
   readonly lists: OpenLists;
   readonly right: RightSide;
   readonly menu: Menu;
-  readonly messages: Messages;
+  readonly messages: ScreenMessages;
   readonly dialog: Signal<Dialog | null>;
   /** Null until it is known, and when nobody is signed in. */
   readonly account: ReadonlySignal<Account | null>;
@@ -179,7 +179,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
   effect(() => {
     if (settings.isAutoplayOn.value) untracked(() => player.continueAtEnd());
   });
-  const messages = new Messages();
+  const messages = new ScreenMessages();
 
   const libraryPlaces = new LibraryPlaces(youtube, store, storeKey);
   const songLists = new SongLists(playlists, albums, artists);
@@ -208,6 +208,11 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     likeByEdit: (song, like) => editing.likeAll([song], like),
   });
   const queueActions = new QueueActions({ player, youtube, songLists, albums, artists, messages });
+  /** When each playlist was last opened in this account, which cannot open those of another one. */
+  const openedAt = computed(() => settings.playlistOpenedAt.value[storeKey] ?? {});
+  const keepOpenedAt = (times: Record<string, number>) => {
+    settings.playlistOpenedAt.value = { ...settings.playlistOpenedAt.value, [storeKey]: times };
+  };
   const makeView = (place: Place) => {
     if (place.kind === "page") {
       if (place.id === "releases") return new ReleasesView(newReleases);
@@ -228,14 +233,14 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
     list.open().then(() => {
       // An address that leads to no playlist must not open again at the next start.
       if (place.kind !== "playlist" || !list.content.value.playlist) return;
-      settings.playlistOpenedAt.value = { ...settings.playlistOpenedAt.value, [place.id]: Date.now() };
+      keepOpenedAt({ ...openedAt.value, [place.id]: Date.now() });
     });
     return new ListView(place, list, albums);
   };
   const lists = new OpenLists(history, makeView);
   await translateAddress(history, youtube);
   const startAddress = history.address;
-  lists.start(accountKey ? { kind: "playlist", id: lastOpened(settings) } : null);
+  lists.start(accountKey ? { kind: "playlist", id: lastOpened(openedAt.value) } : null);
 
   const account = signal<Account | null>(null);
   if (accountKey) {
@@ -290,11 +295,11 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
   });
   // Nothing goes on showing a playlist that is deleted, and the next start does not open it.
   const leavePlaylists = (deleted: ReadonlySet<string>, place: Place | undefined, detail: Detail | undefined) => {
-    const opened = Object.entries(settings.playlistOpenedAt.value);
+    const opened = Object.entries(openedAt.value);
     const others = opened.filter(([id]) => !deleted.has(id));
-    if (others.length < opened.length) settings.playlistOpenedAt.value = Object.fromEntries(others);
+    if (others.length < opened.length) keepOpenedAt(Object.fromEntries(others));
     const isGone = (place?.kind === "playlist" || place?.kind === "duplicates") && deleted.has(place.id);
-    if (isGone) lists.replace({ kind: "playlist", id: lastOpened(settings) });
+    if (isGone) lists.replace({ kind: "playlist", id: lastOpened(openedAt.value) });
     if (detail?.kind === "playlist" && deleted.has(detail.id)) right.back();
   };
   effect(() => {
@@ -423,7 +428,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
       const use = {
         order: settings.playlistOrder.value,
         pinned: settings.pinnedPlaylists.value,
-        openedAt: settings.playlistOpenedAt.value,
+        openedAt: openedAt.value,
       };
       return playlists.list.value && orderPlaylists(playlists.list.value, use);
     }),
@@ -455,9 +460,16 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
       lists.start(null);
       openSearchOf(address);
       if (!accountKey) return;
-      // Likes and followed artists can have changed on the normal page.
+      // Likes, followed artists and playlists can have changed on the normal page.
       playlists.read(LIKED_MUSIC);
       libraryPlaces.read("followed");
+      const view = lists.view.value;
+      if (view instanceof LibraryView) view.read();
+      else if (view?.place.kind === "library") playlists.read(browseIdOf(view.place));
+      else if (view?.place.kind === "playlist") playlists.read(view.place.id);
+      const detail = right.current.value?.detail;
+      if (detail?.kind === "playlist") playlists.read(detail.id);
+      playlists.readList().then(() => playlists.readMissing());
     },
     async followHistory() {
       await translateAddress(history, youtube);
@@ -488,9 +500,9 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
 }
 
 /** The playlist opened last, or Liked Music, which every account has. */
-function lastOpened(settings: Settings): string {
-  const opened = Object.entries(settings.playlistOpenedAt.value).toSorted(([, a], [, b]) => b - a);
-  return opened[0]?.[0] ?? LIKED_MUSIC;
+function lastOpened(openedAt: Record<string, number>): string {
+  const [last] = Object.entries(openedAt).toSorted(([, a], [, b]) => b - a);
+  return last?.[0] ?? LIKED_MUSIC;
 }
 
 const AppContext = createContext<App | null>(null);

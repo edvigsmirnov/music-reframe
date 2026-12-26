@@ -182,7 +182,10 @@ export class Player {
     }
     if (goesOnAfterIt) {
       const rest = whole.filter(({ listPlace }) => (listPlace ?? 0) >= firstPart.length);
-      return this.#setUpcoming([...asked, ...listed, ...rest, ...added]);
+      // What the user put between the first songs stays there; only what stands behind all of them goes behind the rest.
+      const upcoming = queue.songs.slice(queue.index + 1);
+      const end = upcoming.findLastIndex(({ listPlace, isNext }) => listPlace !== null || isNext) + 1;
+      return this.#setUpcoming([...upcoming.slice(0, end), ...rest, ...upcoming.slice(end)]);
     }
     // A sorted list has the late songs in between, so its order starts anew around its song that played last. Songs the
     // user added can have played since.
@@ -472,12 +475,23 @@ export class Player {
     await this.#askForMore();
   }
 
+  /** The song that plays before the one at a place of our queue. */
+  #songBefore(place: number): QueuedSong | undefined {
+    const songs = this.#queue.value?.songs ?? [];
+    return place > 0 || this.#repeat.value === "queue" ? songs.at(place - 1) : undefined;
+  }
+
   /** Whether the page goes on as our queue does from this place. It can lack songs that YouTube does not have. */
   #isOurs({ items, index }: PageQueue, place: number): boolean {
     if (place < 0) return false;
     const ours = this.#songsAfter(place).map(({ videoId }) => videoId);
-    const inPage = readQueue(JSON.parse(items)).slice(index + 1, index + 1 + WINDOW_SONGS);
-    if (!inPage.length) return !ours.length;
+    const pageSongs = readQueue(JSON.parse(items));
+    const inPage = pageSongs.slice(index + 1, index + 1 + WINDOW_SONGS);
+    if (!inPage.length && ours.length) {
+      // The page holds only a part of our queue, so at its last song the one before tells whose queue it is.
+      const before = pageSongs[index - 1];
+      return before !== undefined && before.videoId === this.#songBefore(place)?.videoId;
+    }
     let last = -1;
     return inPage.every(({ videoId }) => {
       last = ours.indexOf(videoId, last + 1);

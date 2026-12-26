@@ -10,10 +10,10 @@ export const RECORDING = "MUSIC_VIDEO_TYPE_ATV";
 
 const LIKES: Record<string, Like> = { LIKE: "like", DISLIKE: "dislike", INDIFFERENT: "none" };
 
-/** "3:45" or "1:02:03" in seconds. */
+/** "3:45" or "1:02:03" in seconds; some languages write "3.45". */
 export function readSeconds(clock: string | null): number | null {
-  if (!clock || !/^\d+(:\d\d)+$/.test(clock)) return null;
-  return clock.split(":").reduce((total, digits) => total * 60 + Number(digits), 0);
+  if (!clock || !/^\d+([:.]\d\d)+$/.test(clock)) return null;
+  return clock.split(/[:.]/).reduce((total, digits) => total * 60 + Number(digits), 0);
 }
 
 export const pageId = (run: unknown) => text(run, "navigationEndpoint", "browseEndpoint", "browseId");
@@ -49,6 +49,11 @@ function readLength(row: unknown, columns: unknown[][]): number | null {
   return lengths.find((seconds) => seconds !== null) ?? null;
 }
 
+/** Begins the id we give to a deleted video, since YouTube sends none. */
+const DELETED_VIDEO = "missing-";
+
+export const isDeletedVideo = ({ videoId }: Song) => videoId.startsWith(DELETED_VIDEO);
+
 /** A row of a playlist. `position` names rows for which YouTube gives no id of their own. */
 export function readEntry(item: unknown, position: number): Entry {
   const row = need(part(item, "musicResponsiveListItemRenderer"), "a song row");
@@ -63,7 +68,7 @@ export function readEntry(item: unknown, position: number): Entry {
   const isGreyedOut = text(row, "musicItemRendererDisplayPolicy") === "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT";
   const song: Song = {
     // A deleted video leaves a row without a video id; it stays visible and can be removed.
-    videoId: givenVideoId ?? `missing-${entryId}`,
+    videoId: givenVideoId ?? `${DELETED_VIDEO}${entryId}`,
     title,
     artists: readArtists(columns[1] ?? []),
     album: readAlbumName(columns),

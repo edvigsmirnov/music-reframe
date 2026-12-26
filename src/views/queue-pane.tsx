@@ -112,7 +112,9 @@ function useQueueDrop() {
       const place = placeUnder(event);
       dragging.end();
       if (dragged.queuePlace !== null) return player.move(dragged.queuePlace, place);
-      const songs = dragged.place ? await songsOf(dragged.place) : dragged.songs;
+      const songs = dragged.place
+        ? await messages.holdDuring(texts.readingSongs, songsOf(dragged.place))
+        : dragged.songs;
       if (songs.length) player.insert(songs, place);
       else messages.say(texts.noSongsToAdd);
     },

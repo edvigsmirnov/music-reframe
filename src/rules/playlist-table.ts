@@ -1,3 +1,4 @@
+import { isDeletedVideo } from "../youtube/song.ts";
 import type { Entry } from "../youtube/types.ts";
 import { clock } from "./clock.ts";
 
@@ -17,7 +18,7 @@ export function playlistTable(playlists: Titled[], heads: string[]): string {
       song.artists.map(({ name }) => name).join(", "),
       song.album?.name ?? "",
       song.seconds === null ? "" : clock(song.seconds),
-      `https://music.youtube.com/watch?v=${song.videoId}`,
+      isDeletedVideo(song) ? "" : `https://music.youtube.com/watch?v=${song.videoId}`,
     ]),
   );
   return UTF8_MARK + [heads, ...rows].map((cells) => `${cells.map(cellOf).join(",")}\r\n`).join("");

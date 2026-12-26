@@ -7,7 +7,7 @@ export type MessageButton = { label: string; run: () => void };
 export type Message = { text: string; buttons: MessageButton[] };
 
 /** One short message at the bottom of the screen; the next one takes its place. */
-export class Messages {
+export class ScreenMessages {
   readonly current = signal<Message | null>(null);
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -20,6 +20,17 @@ export class Messages {
   hold(text: string, ...buttons: MessageButton[]) {
     clearTimeout(this.#timer);
     this.current.value = { text, buttons };
+  }
+
+  /** Shows a message until `going` ends, unless another message takes its place before. */
+  async holdDuring<Result>(text: string, going: Promise<Result>): Promise<Result> {
+    this.hold(text);
+    const shown = this.current.value;
+    try {
+      return await going;
+    } finally {
+      if (this.current.value === shown) this.close();
+    }
   }
 
   close() {

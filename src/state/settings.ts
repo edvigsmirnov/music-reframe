@@ -34,8 +34,8 @@ type SettingValues = {
   recommendedBlocks: BlockChoice[];
   playlistOrder: PlaylistOrder;
   pinnedPlaylists: string[];
-  /** When each playlist was last opened, in milliseconds. */
-  playlistOpenedAt: Record<string, number>;
+  /** By the key of each account: when its playlists were last opened, in milliseconds. */
+  playlistOpenedAt: Record<string, Record<string, number>>;
 };
 
 const DEFAULTS: SettingValues = {

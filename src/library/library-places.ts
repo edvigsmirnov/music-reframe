@@ -2,7 +2,7 @@ import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { type GroupSection, LIBRARY_PAGES } from "../rules/places.ts";
 import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { FoundPlace } from "../youtube/types.ts";
-import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
+import { type Problem, reportProblem, type YouTubeMusic } from "./youtube-music.ts";
 
 const FRESH_MS = 5 * 60_000;
 
@@ -87,7 +87,7 @@ export class LibraryPlaces {
       known.state.value = { places, isComplete: true, problem: null };
       await this.#shelf.writeCopy(section, { places, readAt: known.readAt });
     } catch (error) {
-      known.state.value = { ...known.state.value, problem: problemOf(error) };
+      known.state.value = { ...known.state.value, problem: reportProblem(error) };
     }
   }
 

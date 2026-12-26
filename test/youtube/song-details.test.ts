@@ -4,7 +4,7 @@ import { UnreadableAnswer } from "../../src/youtube/answer.ts";
 import { readPublishDay } from "../../src/youtube/release-date.ts";
 import { readCredits, readLyrics, readRelated, readSongPages } from "../../src/youtube/song-details.ts";
 import { recordedAnswer, without } from "../answers.ts";
-import { lyricsAnswer, nextAnswer } from "../pretend/discovery-answers.ts";
+import { creditsAnswer, lyricsAnswer, nextAnswer } from "../pretend/discovery-answers.ts";
 
 test("the tabs of a song name the pages of its lyrics and of related music", () => {
   const { lyrics, related } = readSongPages(recordedAnswer("signed-out-songNext"));
@@ -52,6 +52,11 @@ test("credits give each role with its names", () => {
     { role: "text2", names: ["text3"] },
     { role: "text4", names: ["text5", "text6", "text7"] },
   ]);
+});
+
+test("an empty line among the names of a credit is no name", () => {
+  const answer = creditsAnswer([{ role: "Written by", names: ["Odd Harbour", "", "Coral Static"] }]);
+  assert.deepEqual(readCredits(answer), [{ role: "Written by", names: ["Odd Harbour", "Coral Static"] }]);
 });
 
 test("related music has the songs, playlists, artists and albums on their shelves", () => {

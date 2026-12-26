@@ -3,8 +3,8 @@ import { mock, test } from "node:test";
 import { Playlists } from "../../src/library/playlists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { dayAt } from "../../src/rules/days.ts";
-import { Messages } from "../../src/state/messages.ts";
 import { PlaylistFiles } from "../../src/state/playlist-files.ts";
+import { ScreenMessages } from "../../src/state/screen-messages.ts";
 import { texts } from "../../src/texts/en.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
@@ -34,7 +34,7 @@ function setUp() {
   const passHour = () => {
     nowMs += 60 * 60_000;
   };
-  const messages = new Messages();
+  const messages = new ScreenMessages();
   const saved: { name: string; titles: (string | undefined)[] }[] = [];
   const songsSaved: (string | undefined)[] = [];
   const saveFile = (name: string, table: string) => {
@@ -53,6 +53,16 @@ test("a playlist nobody opened yet is saved with all its songs", async () => {
   await files.save("PLlong");
   assert.deepEqual(saved, [{ name: "Long.csv", titles: times(SONGS_PER_ANSWER + 1, "Long") }]);
   assert.equal(said(), texts.savedToFile("Long"));
+});
+
+test("a message tells that the songs of a playlist are read before it is saved", async () => {
+  const { youtube, files, saved, said } = setUp();
+  const { answer } = youtube.holdAnswers();
+  const saving = files.save("PLshort");
+  assert.deepEqual([said(), saved], [texts.readingSongs, []]);
+  answer();
+  await saving;
+  assert.equal(said(), texts.savedToFile("Short"));
 });
 
 test("a playlist that cannot be read makes no file and says so", async () => {

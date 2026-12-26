@@ -3,13 +3,13 @@ import type { Likes } from "../library/likes.ts";
 import type { NewReleases } from "../library/new-releases.ts";
 import { texts } from "../texts/en.ts";
 import type { Like, Song } from "../youtube/types.ts";
-import type { Messages } from "./messages.ts";
+import type { ScreenMessages } from "./screen-messages.ts";
 
 type Parts = {
   likes: Likes;
   follows: Follows;
   newReleases: NewReleases;
-  messages: Messages;
+  messages: ScreenMessages;
   /** Sets a like as an edit, after those under way. */
   likeByEdit: (song: Song, like: Like) => Promise<void>;
 };

@@ -21,10 +21,6 @@ function setUp() {
   return { youtube, artists, lists, artist, songIds };
 }
 
-async function turnsOfTheEventLoop(count: number) {
-  for (let turn = 0; turn < count; turn++) await new Promise((resolve) => setImmediate(resolve));
-}
-
 const videoIdsOf = (list: ReturnType<SongLists["of"]>) =>
   list.content.value.playlist?.entries.map(({ song }) => song.videoId);
 
@@ -39,16 +35,19 @@ test("the list of an artist has all songs of the artist and the artist's name", 
 
 test("the first songs of an artist do not wait for the full lists of releases", async () => {
   const { youtube, artists, lists, artist, songIds } = setUp();
-  const answerSoon = youtube.call;
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const { call } = youtube;
   youtube.call = async (name, send) => {
-    const answer = await answerSoon(name, send);
-    if (JSON.stringify(send).includes(`MPAD${artist.id}`)) await turnsOfTheEventLoop(100);
-    return answer;
+    if (JSON.stringify(send).includes(`MPAD${artist.id}`)) await released;
+    return call(name, send);
   };
   const list = lists.of({ kind: "artist", id: artist.id });
   await list.openStart();
   assert.equal(artists.artist(artist.id).value.isComplete, false);
   assert.deepEqual(videoIdsOf(list), songIds);
+  release();
+  await list.open();
+  assert.equal(artists.artist(artist.id).value.isComplete, true);
 });
 
 test("reading the list of an artist again asks for the songs too", async () => {
@@ -82,6 +81,22 @@ test("the list of an album has its songs in their order", async () => {
     album.songs.map(({ id }) => id),
   );
   assert.deepEqual([playlist?.title, playlist?.isOwn, isComplete], [album.title, false, true]);
+});
+
+test("the first songs of a known album do not wait while it is read again", async () => {
+  const { youtube, lists } = setUp();
+  const [album] = youtube.music.albums;
+  assert.ok(album?.songs[0], "there is an album with a song");
+  youtube.music.videos.length = 0;
+  album.songs[0].isAvailable = false;
+  const list = lists.of({ kind: "album", id: album.id });
+  await list.open();
+  const { pages, answer } = youtube.holdAnswers();
+  await list.openStart();
+  assert.equal(list.content.value.playlist?.title, album.title);
+  answer();
+  await youtube.settled();
+  assert.equal(pages[0], album.id);
 });
 
 test("the songs of the library are read by the name of their page", async () => {

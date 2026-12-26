@@ -5,7 +5,7 @@ import { ArtistLinks, namesOf } from "../links.tsx";
 import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, SongRow } from "../small-rows.tsx";
 import { AddMissing } from "./add-missing.tsx";
-import { Waiting } from "./details-pane.tsx";
+import { Waiting } from "./detail-parts.tsx";
 
 export function AlbumDetail({ open }: { open: OpenDetail }) {
   const { albums, playSongs, isSignedIn, menu } = useApp();

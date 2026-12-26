@@ -8,7 +8,7 @@ import { SEARCH_KINDS, type SearchKind } from "../../youtube/search.ts";
 import type { Found, PlaylistInfo } from "../../youtube/types.ts";
 import { Choices } from "../common.tsx";
 import { FoundRows, PlaceRow, SongRow } from "../small-rows.tsx";
-import { Group, Waiting } from "./details-pane.tsx";
+import { Group, Waiting } from "./detail-parts.tsx";
 
 const ALL = "all";
 /** With all kinds on screen each group shows this many. */

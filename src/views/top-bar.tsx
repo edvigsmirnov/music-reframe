@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { INSIDE_EACH } from "../rules/places.ts";
+import { ACROSS_ALL, INSIDE_EACH } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
 import { ALL_EDITS } from "../state/edit-actions.ts";
 import { TEXT_SCALES } from "../state/settings.ts";
@@ -28,7 +28,8 @@ function useIsNarrow(): boolean {
 export function TopBar() {
   const { right, menu, dialog, isSignedIn, showNormalPage, lists, openList, files } = useApp();
   const openDuplicates = () => {
-    if (lists.view.value?.place.kind !== "duplicates") openList({ kind: "duplicates", id: INSIDE_EACH });
+    const isOpen = [INSIDE_EACH, ACROSS_ALL].some((id) => lists.isOpen({ kind: "duplicates", id }));
+    if (!isOpen) openList({ kind: "duplicates", id: INSIDE_EACH });
   };
   return (
     <header class="topbar">

@@ -11,7 +11,7 @@ import {
 } from "../../src/youtube/search.ts";
 import type { Found } from "../../src/youtube/types.ts";
 import { recordedAnswer, without } from "../answers.ts";
-import { albumButton, column, DOT, pageEndpoint, runs } from "../pretend/answers.ts";
+import { albumButton, column, DOT, pageEndpoint, pageRun, runs } from "../pretend/answers.ts";
 
 const answer = recordedAnswer("signed-out-search");
 const nameOf = (found: Found) =>
@@ -29,6 +29,11 @@ test("a search over all kinds starts with the best result and leaves out podcast
     ],
   );
   assert.deepEqual(new Set(found.map(({ kind }) => kind)), new Set(["video", "song", "artist", "album", "playlist"]));
+});
+
+test("the episodes of podcasts do not stand among the videos", () => {
+  const videos = readSearch(answer).filter(({ kind }) => kind === "video");
+  assert.deepEqual(videos.map(nameOf), ["text5", "text12", "text16", "text27", "text31", "text35"]);
 });
 
 test("a result below the best one carries its artist and its length", () => {
@@ -103,6 +108,25 @@ test("a found album says its kind, its artist, its year and its own playlist", (
   assert.deepEqual([kind, artists, year], ["Single", [{ id: "UCid8", name: "text7" }], 1111]);
   assert.equal(playlistId, "OLAK5uy_id45");
 });
+
+for (const [name, facts, expected] of [
+  ["a linked artist named like a year", [pageRun("1975", "UCone"), DOT, { text: "2019年" }], ["UCone", 2019]],
+  ["an artist without a page named like the year", [{ text: "2019" }, DOT, { text: "2019" }], [null, 2019]],
+  ["a linked artist named like a year and no year", [pageRun("1975", "UCone")], ["UCone", null]],
+] as const) {
+  test(`a found album with ${name} keeps the artist and the year apart`, () => {
+    const row = {
+      flexColumns: [column(runs({ text: "Tide Tables" })), column(runs({ text: "Single" }, DOT, ...facts))],
+      navigationEndpoint: pageEndpoint("MPREb_one", "ALBUM"),
+    };
+    const [found] = readSearch(
+      searchPage({ itemSectionRenderer: { contents: [{ musicResponsiveListItemRenderer: row }] } }),
+    );
+    assert.ok(found?.kind === "album", "the row is an album");
+    const { kind, artists, year } = found.album;
+    assert.deepEqual([kind, artists.length, artists[0]?.id, year], ["Single", 1, ...expected]);
+  });
+}
 
 test("a found playlist has its id without VL and the line below its name", () => {
   const playlist = readSearch(answer).find(({ kind }) => kind === "playlist");
@@ -199,6 +223,27 @@ test("one result that leads nowhere is left out", () => {
   assert.equal(readSearchOfKind(songs, "song").items.length, 2);
 });
 
+for (const [name, odd] of [
+  ["of another form", { somethingNewRenderer: {} }],
+  ["without a title", { musicResponsiveListItemRenderer: { flexColumns: [] } }],
+] as const) {
+  test(`one result ${name} is left out, and the others stay`, () => {
+    const songs = recordedAnswer("signed-out-searchSongs");
+    const expected = readSearchOfKind(songs, "song").items;
+    const { contents } = findPart(songs, "musicShelfRenderer") as { contents: object[] };
+    contents.splice(1, 0, odd);
+    assert.deepEqual(readSearchOfKind(songs, "song").items, expected);
+  });
+}
+
+test("a best result that cannot be read is left out, and the others stay", () => {
+  const broken = structuredClone(answer);
+  const card = findPart(broken, "musicCardShelfRenderer") as Record<string, unknown>;
+  delete card.title;
+  const names = (found: Found[]) => found.map(nameOf);
+  assert.deepEqual(names(readSearch(broken)), names(readSearch(answer)).slice(1));
+});
+
 test("an answer without sections has no suggestions", () => {
   assert.deepEqual(readSuggestions({}), { phrases: [], results: [] });
 });
@@ -206,6 +251,16 @@ test("an answer without sections has no suggestions", () => {
 test("suggestions in an unknown section are reported, not read as empty", () => {
   const broken = without(recordedAnswer("signed-out-suggestions"), "searchSuggestionsSectionRenderer");
   assert.throws(() => readSuggestions(broken), UnreadableAnswer);
+});
+
+test("earlier searches of the user stand among the suggested phrases", () => {
+  const suggestion = (kind: string, words: string) => ({ [kind]: { suggestion: runs({ text: words }) } });
+  const contents = [
+    suggestion("historySuggestionRenderer", "low water"),
+    suggestion("searchSuggestionRenderer", "low tide"),
+  ];
+  const suggestions = { contents: [{ searchSuggestionsSectionRenderer: { contents } }] };
+  assert.deepEqual(readSuggestions(suggestions), { phrases: ["low water", "low tide"], results: [] });
 });
 
 test("suggestions are phrases to search for and results to open", () => {

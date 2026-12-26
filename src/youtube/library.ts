@@ -2,6 +2,7 @@ import {
   findPart,
   list,
   need,
+  needList,
   nextToken,
   pageSections,
   part,
@@ -12,15 +13,13 @@ import {
   text,
 } from "./answer.ts";
 import { keepFound, readFoundRow, readFoundTile } from "./found.ts";
+import { pageId } from "./song.ts";
 import type { FoundPlace, Page, PlaylistInfo } from "./types.ts";
 
 /** The playlists of the library: the first part, or a following one. */
 export function readPlaylistList(answer: unknown): Page<PlaylistInfo> {
-  const grid = need(
-    part(answer, "continuationContents", "gridContinuation") ?? findPart(answer, "gridRenderer"),
-    "the list of playlists",
-  );
-  const items = list(grid, "items");
+  const grid = part(answer, "continuationContents", "gridContinuation") ?? findPart(answer, "gridRenderer");
+  const items = needList(part(grid, "items"), "the list of playlists");
   const playlists = items.map(readPlaylistTile).filter((playlist) => playlist !== null);
   return { items: playlists, next: nextToken(grid, items) };
 }
@@ -69,5 +68,7 @@ function readPlaces(shelf: unknown): Page<FoundPlace> {
 
 /** The line below a name ends with a count such as "240 songs"; some tiles have none. */
 function readSongCount(tile: unknown): number | null {
-  return readCount(text(list(tile, "subtitle", "runs").at(-1), "text"));
+  const last = list(tile, "subtitle", "runs").at(-1);
+  // Without a count the line ends with the owner, whose name can hold a number but is a link.
+  return pageId(last) ? null : readCount(text(last, "text"));
 }

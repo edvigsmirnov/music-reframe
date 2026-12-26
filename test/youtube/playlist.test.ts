@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readAlbum } from "../../src/youtube/album.ts";
 import { findPart, UnreadableAnswer } from "../../src/youtube/answer.ts";
-import { readMoreSongs, readPlaylist } from "../../src/youtube/playlist.ts";
+import { readLibrarySongs, readMoreSongs, readPlaylist } from "../../src/youtube/playlist.ts";
+import { readSearchOfKind } from "../../src/youtube/search.ts";
 import { readArtists, readEntry, readSeconds } from "../../src/youtube/song.ts";
 import { recordedAnswer, without } from "../answers.ts";
 import { column, pageRun, peoplePart, runs } from "../pretend/answers.ts";
@@ -125,14 +127,51 @@ for (const missing of ["musicPlaylistShelfRenderer", "musicResponsiveHeaderRende
   });
 }
 
-test("a next part without its songs is reported, not read as the end", () => {
-  const answer = without(recordedAnswer("signed-out-playlistNext"), "appendContinuationItemsAction");
-  assert.throws(() => readMoreSongs(answer, 100), UnreadableAnswer);
+for (const missing of ["appendContinuationItemsAction", "continuationItems", "token"]) {
+  test(`a next part without ${missing} is reported, not read as the end`, () => {
+    const answer = without(recordedAnswer("signed-out-playlistNext"), missing);
+    assert.throws(() => readMoreSongs(answer, 100), UnreadableAnswer);
+  });
+}
+
+test("a playlist that has more songs but does not say where is reported, not read as complete", () => {
+  assert.throws(() => readPlaylist(without(publicPlaylist, "token")), UnreadableAnswer);
 });
+
+/** The list of rows has the same name as other parts of an answer, so it is taken out of its own shelf alone. */
+const withoutRowsOf = (shelfName: string, answer: unknown) => {
+  const shelf = findPart(answer, shelfName) as { contents?: unknown } | undefined;
+  assert.ok(shelf?.contents, `${shelfName} has rows`);
+  delete shelf.contents;
+  return answer;
+};
+
+for (const [name, read] of [
+  [
+    "a playlist",
+    () => readPlaylist(withoutRowsOf("musicPlaylistShelfRenderer", recordedAnswer("signed-out-playlist"))),
+  ],
+  ["an album", () => readAlbum(withoutRowsOf("musicShelfRenderer", recordedAnswer("signed-out-album")), "MPREone")],
+  [
+    "the library",
+    () => readLibrarySongs(withoutRowsOf("musicShelfRenderer", recordedAnswer("signed-in-librarySongs"))),
+  ],
+  [
+    "a search",
+    () => readSearchOfKind(withoutRowsOf("musicShelfRenderer", recordedAnswer("signed-out-searchSongs")), "song"),
+  ],
+] as const) {
+  test(`the songs of ${name} without their rows are reported, not read as an empty list`, () => {
+    assert.throws(read, UnreadableAnswer);
+  });
+}
 
 const lengths: [string | null, number | null][] = [
   ["3:45", 225],
   ["1:02:03", 3723],
+  ["3.45", 225],
+  ["1.02.03", 3723],
+  ["1.234", null],
   ["", null],
   [null, null],
   ["Album", null],

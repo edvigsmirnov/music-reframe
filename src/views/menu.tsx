@@ -16,6 +16,20 @@ function MenuBox({ open }: { open: OpenMenu }) {
   const { menu } = useApp();
   const box = useRef<HTMLDivElement>(null);
 
+  // Stands before the effect that moves the focus into the menu, and gives it back when the menu closes.
+  useLayoutEffect(() => {
+    const element = box.current;
+    const screen = element?.getRootNode() as ShadowRoot | undefined;
+    const focused = screen?.activeElement;
+    // After a click on a button the keys belong to the row around it, not to the button.
+    const goal = focused?.matches(":focus-visible") ? focused : focused?.closest("[tabindex]");
+    return () => {
+      // An entry can have moved the focus on, for example into a dialog.
+      const hasMovedOn = screen?.activeElement && !element?.contains(screen.activeElement);
+      if (!hasMovedOn && goal instanceof HTMLElement) goal.focus({ preventScroll: true });
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
@@ -32,7 +46,11 @@ function MenuBox({ open }: { open: OpenMenu }) {
       <div
         class="menu-ground"
         role="presentation"
-        onPointerDown={() => menu.close()}
+        onMouseDown={(event) => {
+          // The press would take the focus away from where the menu gives it back.
+          event.preventDefault();
+          menu.close();
+        }}
         onContextMenu={(event) => event.preventDefault()}
       />
       <div class="menu" role="menu" ref={box}>

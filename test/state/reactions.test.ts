@@ -8,8 +8,8 @@ import { Likes } from "../../src/library/likes.ts";
 import { NewReleases } from "../../src/library/new-releases.ts";
 import { Playlists } from "../../src/library/playlists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
-import { Messages } from "../../src/state/messages.ts";
 import { Reactions } from "../../src/state/reactions.ts";
+import { ScreenMessages } from "../../src/state/screen-messages.ts";
 import { texts } from "../../src/texts/en.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
@@ -40,7 +40,7 @@ async function setUp() {
   const parts = { youtube: music, albums: new Albums(music, store, "account", now), library: places, follows };
   const newReleases = new NewReleases(parts, store, "account", now);
   const likes = new Likes(music, new Playlists(music, store, "account"));
-  const messages = new Messages();
+  const messages = new ScreenMessages();
   return {
     youtube,
     reactions: new Reactions({

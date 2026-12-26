@@ -5,7 +5,7 @@ import type { PlaylistStart } from "../youtube/playlist.ts";
 import type { Entry, PlaylistInfo, Song } from "../youtube/types.ts";
 import { waitFor } from "./wait-for.ts";
 import { withoutLike } from "./without-like.ts";
-import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
+import { type Problem, reportProblem, type YouTubeMusic } from "./youtube-music.ts";
 
 const MINUTE_MS = 60_000;
 const LIST_FRESH_MS = 5 * MINUTE_MS;
@@ -113,7 +113,7 @@ export class Playlists {
       });
       await this.#lists.writeCopy("playlists", { playlists, readAt: this.#listReadAt });
     } catch (error) {
-      this.#listProblem.value = problemOf(error);
+      this.#listProblem.value = reportProblem(error);
     }
   }
 
@@ -252,7 +252,7 @@ export class Playlists {
   }
 
   #fail({ state }: Known, error: unknown) {
-    state.value = { ...state.value, problem: problemOf(error) };
+    state.value = { ...state.value, problem: reportProblem(error) };
   }
 
   async #fetch(id: string, known: Known, isWhole: boolean): Promise<Playlist> {

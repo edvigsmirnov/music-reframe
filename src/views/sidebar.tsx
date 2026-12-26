@@ -6,7 +6,7 @@ import { PLAYLIST_ORDERS } from "../rules/playlist-order.ts";
 import { useApp } from "../state/app.ts";
 import { texts } from "../texts/en.ts";
 import type { PlaylistInfo } from "../youtube/types.ts";
-import { Cut, IconButton } from "./common.tsx";
+import { Cut, IconButton, TryAgain } from "./common.tsx";
 import { Icon } from "./icon.tsx";
 import { useMenus } from "./menus.ts";
 import { Resizer } from "./resizer.tsx";
@@ -116,10 +116,7 @@ function PlaylistList() {
         {!found && !playlists.listProblem.value && <p class="side-note">{texts.loading}…</p>}
         {!found && playlists.listProblem.value && (
           <p class="side-note">
-            {texts.playlistsUnreadable}{" "}
-            <button type="button" class="pill" onClick={() => playlists.readList()}>
-              {texts.tryAgain}
-            </button>
+            {texts.playlistsUnreadable} <TryAgain retry={() => playlists.readList()} />
           </p>
         )}
         {found?.length === 0 && typed.value && <p class="side-note">{texts.noMatch(typed.value)}</p>}

@@ -72,6 +72,12 @@ export function problemOf(error: unknown): Problem {
   return error instanceof UnreadableAnswer ? "changed" : "unreachable";
 }
 
+/** The problem to show to the user. Its exact reason goes to the browser's console. */
+export function reportProblem(error: unknown): Problem {
+  console.error("Music ReFrame could not read an answer of YouTube Music:", error);
+  return problemOf(error);
+}
+
 const LIKE_PATHS = { like: "/like/like", dislike: "/like/dislike", none: "/like/removelike" } as const;
 /** Asks for songs without videos in between, as the page's own radios do. */
 const RADIO_PARAMS = "wAEB";

@@ -9,7 +9,7 @@ import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import type { PageLink } from "../../src/page-link.ts";
 import { LIBRARY_PAGES, LIKED_MUSIC } from "../../src/rules/places.ts";
 import { MemoryStore } from "../memory-store.ts";
-import { PretendYouTube } from "../pretend/pretend-youtube.ts";
+import { PretendYouTube, pageAskedBy } from "../pretend/pretend-youtube.ts";
 
 function setUp() {
   const youtube = new PretendYouTube();
@@ -31,7 +31,7 @@ function holdPage(youtube: PretendYouTube, browseId: string) {
   const { call } = youtube;
   const held: PageLink["call"] = async (name, send) => {
     const answer = await call(name, send);
-    if ((send as { body?: { browseId?: string } } | null)?.body?.browseId === browseId) {
+    if (pageAskedBy(send) === browseId) {
       made.resolve();
       await released.promise;
     }

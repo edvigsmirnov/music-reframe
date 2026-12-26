@@ -222,7 +222,8 @@ input:is([type="search"], [type="text"]):focus {
 }
 .search {
   position: relative;
-  flex: 0 1 calc(460 * var(--u));
+  /* It gives way first, before any word of the buttons beside it is cut. */
+  flex: 0 1000 calc(460 * var(--u));
   min-width: calc(120 * var(--u));
   margin-left: calc(6 * var(--u));
 }
@@ -1451,6 +1452,20 @@ input:is([type="search"], [type="text"]):focus {
   .topbar {
     gap: calc(4 * var(--u));
   }
+  /* The words are cut before a button leaves the window. */
+  .topbar .text-button {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar .icon {
+    flex: none;
+  }
+}
+@media (max-width: 860px) {
+  .brand {
+    display: none;
+  }
 }
 @media (max-width: 900px) {
   /* The title and the position give way, not the buttons and the volume. */
@@ -1462,9 +1477,6 @@ input:is([type="search"], [type="text"]):focus {
   }
 }
 @media (max-width: 720px) {
-  .brand {
-    display: none;
-  }
   .player .cover,
   .player .time:not(.elapsed) {
     display: none;

@@ -104,14 +104,9 @@ export class Recommendations {
 
   #fill<Content>(known: Known<Content>, ask: () => Promise<Content>): Promise<void> {
     return readSingly(known, async () => {
-      try {
-        const content = await ask();
-        known.readAt = this.#now();
-        return { content, problem: null };
-      } catch (error) {
-        console.error("Music ReFrame could not read recommendations:", error);
-        throw error;
-      }
+      const content = await ask();
+      known.readAt = this.#now();
+      return { content, problem: null };
     });
   }
 }

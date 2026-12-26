@@ -134,14 +134,30 @@ export function changedRows({ step }: StepCourse, currentId: CurrentId): string[
 export const returningId = (id: string) => (id.startsWith("planned-") ? id : `planned-again-${id}`);
 
 /** The steps that take back what the given ones did, the last one first. Changes made since stay. */
-export const reverseSteps = (courses: readonly StepCourse[]): Step[] => courses.toReversed().flatMap(reverseStep);
+export const reverseSteps = (courses: readonly StepCourse[]): Step[] =>
+  courses.toReversed().flatMap((course) => reverseStep(course, courses));
 
-function reverseStep(course: StepCourse): Step[] {
+/** The playlists that songs were moved from into this one, by the songs' video ids. */
+function sourcesOf(targetId: string, courses: readonly StepCourse[]): Map<string, string> {
+  const sources = new Map<string, string>();
+  for (const { step, removed } of courses) {
+    if (step.kind !== "remove" || step.onlyIfIn !== targetId) continue;
+    for (const { song } of removed ?? []) sources.set(song.videoId, step.playlistId);
+  }
+  return sources;
+}
+
+/** `courses` are those of the whole edit. */
+function reverseStep(course: StepCourse, courses: readonly StepCourse[]): Step[] {
   const { step, idsBefore, newIds, removed, headBefore, likesBefore } = course;
   switch (step.kind) {
     case "insert": {
-      const entries = insertedEntries(course as StepCourse<"insert">).filter(({ entryId }) => newIds[entryId]);
-      return entries.length ? [{ kind: "remove", playlistId: step.playlistId, entries, onlyIfIn: null }] : [];
+      const { playlistId } = step;
+      const added = insertedEntries(course as StepCourse<"insert">).filter(({ entryId }) => newIds[entryId]);
+      // A moved song stays here when the playlist it came from does not take it back.
+      const sources = sourcesOf(playlistId, courses);
+      const bySource = Map.groupBy(added, ({ song }) => sources.get(song.videoId) ?? null);
+      return [...bySource].map(([onlyIfIn, entries]) => ({ kind: "remove", playlistId, entries, onlyIfIn }));
     }
     case "remove": {
       if (!removed?.length || !idsBefore) return [];
@@ -174,7 +190,8 @@ function reverseStep(course: StepCourse): Step[] {
       ];
     }
     case "like": {
-      const groups = Map.groupBy(step.songs, ({ videoId }) => likesBefore?.[videoId]);
+      const liked = step.songs.filter(({ videoId }) => !course.leftOut.includes(videoId));
+      const groups = Map.groupBy(liked, ({ videoId }) => likesBefore?.[videoId]);
       return [...groups].flatMap(([like, songs]) =>
         like && like !== step.like ? [{ kind: "like", songs, like }] : [],
       );

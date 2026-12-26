@@ -27,14 +27,15 @@ function open(ids: string[], facts: Partial<Song> = {}) {
     problem: null,
   });
   const content = signal(stateOf(ids.map((id) => entry(id, facts))));
-  const albums = new Albums(new YouTubeMusic(new PretendYouTube()), new MemoryStore(), "account");
+  const youtube = new PretendYouTube();
+  const albums = new Albums(new YouTubeMusic(youtube), new MemoryStore(), "account");
   const read = async () => {};
   const list = { content, open: read, openStart: read, read };
   const view = new ListView({ kind: "playlist", id: "PL" }, list, albums);
-  const arrive = (more: string[]) => {
-    content.value = stateOf([...ids, ...more].map((id) => entry(id)));
+  const arrive = (more: string[], factsOfMore: Partial<Song> = {}) => {
+    content.value = stateOf([...ids.map((id) => entry(id, facts)), ...more.map((id) => entry(id, factsOfMore))]);
   };
-  return { view, arrive, albums };
+  return { view, arrive, albums, youtube };
 }
 
 const idsOf = (rows: { entry: Entry }[]) => rows.map(({ entry: { entryId } }) => entryId);
@@ -77,6 +78,22 @@ test("an album that cannot be read does not hold up the order by year", async ()
   assert.notEqual(albums.album(album.id).value.problem, null);
   view.sortBy("year");
   assert.equal(view.yearProgress.value, null);
+});
+
+test("songs that arrive after the click on the year take their places by year", async () => {
+  const { view, arrive, youtube } = open([]);
+  const [newer, older] = youtube.music.albums;
+  assert.ok(newer && older, "there are two albums");
+  Object.assign(newer, { year: 2020 });
+  Object.assign(older, { year: 1990 });
+  view.sortBy("year");
+  arrive(["new"], { album: { id: newer.id, name: newer.title } });
+  await youtube.settled();
+  assert.deepEqual(view.sortedIds(), ["new"]);
+  arrive(["old"], { album: { id: older.id, name: older.title } });
+  assert.deepEqual(view.yearProgress.value, { known: 0, total: 1 });
+  await youtube.settled();
+  assert.deepEqual(view.sortedIds(), ["old"]);
 });
 
 test("a selection extends from the last chosen row, in both directions", () => {
@@ -126,6 +143,21 @@ for (const [removed, marked] of [
     assert.equal(view.focusedId.value, marked);
   });
 }
+
+test("rows that leave a list without a mark give it none", () => {
+  const { view } = open(["a", "b", "c"]);
+  view.leave([entry("a")]);
+  assert.equal(view.focusedId.value, null);
+});
+
+test("a selection still extends from the row it began at after another row left", () => {
+  const { view } = open(["a", "b", "c", "d"]);
+  view.select(2);
+  view.select(3, { extend: true });
+  view.leave([entry("a")]);
+  view.select(1, { extend: true });
+  assert.deepEqual(view.selected.value, new Set(["b", "c"]));
+});
 
 test("rows that leave are not selected any more, the others stay selected", () => {
   const { view } = open(["a", "b", "c"]);

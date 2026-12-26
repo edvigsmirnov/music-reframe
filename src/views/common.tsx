@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { texts } from "../texts/en.ts";
 import { Icon, type IconName } from "./icon.tsx";
 
 type IconButtonProps = {
@@ -50,6 +51,13 @@ export function Cut({ text, look = "" }: { text: string; look?: string }) {
 export function Empty({ children }: { children: ComponentChildren }) {
   return <div class="empty">{children}</div>;
 }
+
+/** The button beside a text about something that could not be read. */
+export const TryAgain = ({ retry }: { retry: () => void }) => (
+  <button type="button" class="pill" onClick={retry}>
+    {texts.tryAgain}
+  </button>
+);
 
 type ChoicesProps<Choice extends string> = {
   choices: readonly { choice: Choice; label: string }[];

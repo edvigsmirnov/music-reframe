@@ -157,8 +157,10 @@ export class Edits {
     const ownIds = new Set(own.map(({ id }) => id));
     const others = [...stored.values()].filter(({ id }) => !ownIds.has(id));
     for (const edit of others) {
-      if (isUnfinished(edit) && !locks.has(this.#tabLock(edit.tab)))
-        Object.assign(edit, { state: "stopped", problem: "closed" });
+      if (!isUnfinished(edit) || locks.has(this.#tabLock(edit.tab))) continue;
+      // The edit it takes back is stored as undone just before the undo itself as done.
+      const isUndone = edit.undoes !== null && stored.get(edit.undoes)?.state === "undone";
+      Object.assign(edit, isUndone ? { state: "done" } : { state: "stopped", problem: "closed" });
     }
     const all = [...own, ...others].toSorted((a, b) => b.madeAt - a.madeAt);
     // Ids lead from one to the next in the order of the edits, so those of all edits are learnt again.
@@ -230,8 +232,10 @@ export class Edits {
     }
     // What an edit did is known once it has ended, so the steps of an undo that waits for it are found then.
     const courses = edit.state === "done" ? reverseSteps(edit.courses).map(startOf) : [];
-    await this.#change(edit, { isReplaced });
     await this.#add({ label: edit.label, courses, undoes: id });
+    // The history leaves out a replaced edit, so it counts as one only once its undo is sure.
+    edit.isReplaced = isReplaced;
+    await this.#save(edit).catch((error) => console.error("Music ReFrame could not store an edit:", error));
     return true;
   }
 
@@ -369,6 +373,8 @@ export class Edits {
       const undone = edit.undoes === null ? null : this.#find(edit.undoes);
       if (undone && !edit.courses.length) {
         for (const course of undone.courses) await this.#runner.settle(course);
+        // The steps below name rows by their planned ids, which only this record leads to the present ones.
+        await this.#save(undone);
         edit.courses = reverseSteps(undone.courses).map(startOf);
       }
       for (const course of edit.courses) if (!course.isDone) await this.#runner.run(course, save);

@@ -7,16 +7,16 @@ import type { Sort } from "../rules/sorting.ts";
 import { texts } from "../texts/en.ts";
 import { MAX_TITLE_LETTERS } from "../youtube/edits.ts";
 import type { Entry, Like, Privacy, Song } from "../youtube/types.ts";
-import type { Messages } from "./messages.ts";
 import type { OpenLists } from "./open-lists.ts";
 import type { RightSide } from "./right-side.ts";
+import type { ScreenMessages } from "./screen-messages.ts";
 
 type Parts = {
   edits: Edits;
   playlists: Playlists;
   lists: Pick<OpenLists, "isOpen">;
   right: RightSide;
-  messages: Messages;
+  messages: ScreenMessages;
   likeOf: (song: Song) => Like;
   /** An order the way shuffle makes it. */
   shuffled: (entries: Entry[]) => Entry[];

@@ -73,6 +73,9 @@ After a later build, press the reload button of Music ReFrame on that page and r
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Choose "Load Temporary Add-on" and select the file `manifest.json` in the folder `dist-firefox`.
 
+After a later build, press "Reload" beside Music ReFrame on that page and reload YouTube Music. For a signed copy, raise
+`version` in `src/manifest.json` before you build, since Mozilla signs each version only once.
+
 Firefox removes the extension when it closes, because it keeps only extensions that Mozilla has signed. To keep it,
 [have your build signed](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) for your
 own use, with an `id` of your own in `tools/firefox-manifest.ts`.
@@ -98,7 +101,8 @@ deletes what it stored.
 
 ## Development
 
-- `npm ci` and `npm run build`, with Node.js 26 and npm 12 on Linux, give the same files as the signed Firefox version.
+- `npm ci` and `npm run build`, with Node.js 26 and npm 12 on Linux, give the files that the author sends to Mozilla for
+  signing, so a reviewer there can compare them.
 - `npm run watch` builds again after each change.
 - `npm run check` runs the type check, the linter and the tests.
 

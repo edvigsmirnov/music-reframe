@@ -1,4 +1,16 @@
-import { findPart, headSection, list, need, needPage, part, picture, runsText, songSections, text } from "./answer.ts";
+import {
+  findPart,
+  headSection,
+  list,
+  need,
+  needList,
+  needPage,
+  part,
+  picture,
+  runsText,
+  songSections,
+  text,
+} from "./answer.ts";
 import { RECORDING, readArtists, readEntry, VIDEO_TYPE } from "./song.ts";
 import type { Album, Song } from "./types.ts";
 
@@ -6,7 +18,7 @@ function readRows(answer: unknown): unknown[] {
   const shelf = songSections(answer)
     .map((section) => part(section, "musicShelfRenderer"))
     .find(Boolean);
-  return list(need(shelf, "the songs of an album"), "contents");
+  return needList(part(shelf, "contents"), "the songs of an album");
 }
 
 /** Whether the page names music videos in place of the album's recordings, as it does for most well-known songs. */
@@ -38,9 +50,9 @@ export function readAlbum(answer: unknown, id: string): Album {
     id,
     title: need(runsText(part(head, "title")), "the title of an album"),
     cover: picture(part(head, "thumbnail")),
-    kind: facts.find((fact) => !isYear(fact) && fact.trim() !== "•") ?? null,
+    kind: facts.find((fact) => readYear(fact) === null && fact.trim() !== "•") ?? null,
     artists: readArtists(list(head, "straplineTextOne", "runs")),
-    year: readYear(facts),
+    year: facts.map(readYear).findLast((year) => year !== null) ?? null,
     playlistId: readAlbumPlaylist(head),
   };
   return { ...album, songs: readRows(answer).map((row, index) => readTrack(row, index, album)) };
@@ -52,11 +64,10 @@ export function readAlbumPlaylist(item: unknown): string | null {
   return playlistId?.startsWith("OLAK5uy_") ? playlistId : null;
 }
 
-const isYear = (text: string) => /^\d{4}$/.test(text);
-
-export function readYear(facts: string[]): number | null {
-  const year = facts.findLast(isYear);
-  return year === undefined ? null : Number(year);
+/** The year of a fact such as "2019", or as some languages write it, "2019年" or "2019 г."; null for any other fact. */
+export function readYear(fact: string): number | null {
+  const digits = fact.match(/^(\d{4})\D{0,6}$/)?.[1];
+  return digits ? Number(digits) : null;
 }
 
 /** A row of an album leaves out what the head says; it names artists only when they differ. */

@@ -147,6 +147,31 @@ test("the address of a search opens it on the right, beside the list opened last
   assert.deepEqual(app.lists.view.value?.place, { kind: "playlist", id: "LM" });
 });
 
+test("each account starts with the playlist opened last in it", async () => {
+  const { youtube, history, start } = await setUp();
+  const { call } = youtube;
+  let accountKey = "first";
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    return name === "accountKey" ? (accountKey as typeof answer) : answer;
+  };
+  /** Starts anew in an account, as the page does after the choice of another one. */
+  const startIn = async (key: string) => {
+    accountKey = key;
+    Object.assign(history, { address: `${SITE}/`, state: null });
+    const app = await start();
+    await youtube.settled();
+    return app;
+  };
+  const first = await startIn("first");
+  first.openList({ kind: "playlist", id: "PLdemo0" });
+  await youtube.settled();
+  const second = await startIn("second");
+  assert.deepEqual(second.lists.view.value?.place, { kind: "playlist", id: "LM" });
+  const firstAgain = await startIn("first");
+  assert.deepEqual(firstAgain.lists.view.value?.place, { kind: "playlist", id: "PLdemo0" });
+});
+
 test("the albums of the library open in the middle, and the filter looks through titles and artists", async () => {
   const { youtube, start } = await setUp({ address: "/library/albums" });
   const { albums } = youtube.music.library;
@@ -195,6 +220,25 @@ test("a like and a followed artist from the normal page show after the way back"
   await app.followAddress();
   await youtube.settled();
   assert.deepEqual(shown(), ["like", true]);
+});
+
+test("songs added and a playlist made on the normal page show after the way back", async (t) => {
+  const { youtube, app } = await withOwnPlaylist(t);
+  const { songs, playlists } = youtube.music;
+  const [mine, beside] = playlists.filter(({ id }) => id === "PLmine" || id === "PLdemo0");
+  const added = songs.find(
+    (song) => ![mine, beside].some((playlist) => playlist?.entries.some((each) => each.song === song)),
+  );
+  assert.ok(mine && beside && added, "there are two playlists and a song outside them");
+  app.openDetail({ kind: "playlist", id: beside.id });
+  await youtube.settled();
+  for (const playlist of [mine, beside]) playlist.entries.push({ id: `added-${playlist.id}`, song: added });
+  playlists.push({ id: "PLmade", title: "Made", owner: null, privacy: "PRIVATE", entries: [] });
+  await app.followAddress();
+  await youtube.settled();
+  const lastIn = (id: string) => app.playlists.playlist(id).value.playlist?.entries.at(-1)?.song.videoId;
+  assert.deepEqual([lastIn(mine.id), lastIn(beside.id)], [added.id, added.id]);
+  assert.ok(app.playlists.list.value?.some(({ id }) => id === "PLmade"));
 });
 
 test("opening YouTube Music's settings keeps our screen", async () => {
@@ -326,7 +370,8 @@ test("a deleted playlist closes in the middle and on the right, and the next sta
   await app.editing.delete("PLmine");
   assert.deepEqual(place(), { kind: "playlist", id: "LM" });
   assert.equal(app.right.current.value, null);
-  assert.equal("PLmine" in app.settings.playlistOpenedAt.value, false);
+  const openedIds = Object.values(app.settings.playlistOpenedAt.value).flatMap((times) => Object.keys(times));
+  assert.equal(openedIds.includes("PLmine"), false);
   await ended();
   assert.equal(
     youtube.music.playlists.some(({ id }) => id === "PLmine"),

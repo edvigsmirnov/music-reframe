@@ -1,4 +1,4 @@
-import { computed, type ReadonlySignal, signal } from "@preact/signals";
+import { computed, effect, type ReadonlySignal, signal, untracked } from "@preact/signals";
 import { type Albums, isAnswered } from "../library/albums.ts";
 import type { PlaylistState } from "../library/playlists.ts";
 import type { SongList } from "../library/song-lists.ts";
@@ -47,6 +47,12 @@ export class ListView {
       const known = this.#albumIds.value.filter((id) => isAnswered(albums.album(id).value)).length;
       return known < total ? { known, total } : null;
     });
+    // Songs that arrive while the list is sorted by year bring albums of their own.
+    effect(() => {
+      if (this.sort.value?.column !== "year") return;
+      const ids = this.#albumIds.value;
+      untracked(() => albums.need(ids));
+    });
     this.totalSeconds = computed(() => this.#entries.value.reduce((sum, { song }) => sum + (song.seconds ?? 0), 0));
     this.rows = computed(() => this.#arrange(this.filter.value, this.#sortInEffect()));
     this.selectedEntries = computed(() => {
@@ -82,7 +88,6 @@ export class ListView {
 
   sortBy(column: SortColumn) {
     this.sort.value = nextSort(this.sort.value, column);
-    if (this.sort.value?.column === "year") this.#albums.need(this.#albumIds.value);
   }
 
   select(index: number, { extend = false, toggle = false } = {}) {

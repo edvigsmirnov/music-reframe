@@ -2,7 +2,7 @@ import { type ReadonlySignal, type Signal, signal } from "@preact/signals";
 import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { AlbumInfo, Artist } from "../youtube/types.ts";
 import { withoutLike } from "./without-like.ts";
-import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
+import { type Problem, reportProblem, type YouTubeMusic } from "./youtube-music.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -82,14 +82,14 @@ export class Artists {
       const page = await this.#youtube.artist(id);
       // A stored copy stays on screen until the fresh one is complete.
       if (!known.state.value.artist) known.state.value = { artist: page, isComplete: false, problem: null };
-      const lists = await Promise.all(page.moreReleases.map((list) => this.#youtube.releases(list)));
+      const releases = await readAllReleases(this.#youtube, page);
       const isFollowed = known.isFollowedMeanwhile ?? page.isFollowed;
-      const artist = { ...page, isFollowed, releases: merge([...lists.flat(), ...page.releases]) };
+      const artist = { ...page, isFollowed, releases };
       known.readAt = this.#now();
       known.state.value = { artist, isComplete: true, problem: null };
       await this.#shelf.writeCopy(id, { artist, readAt: known.readAt });
     } catch (error) {
-      known.state.value = { ...known.state.value, problem: problemOf(error) };
+      known.state.value = { ...known.state.value, problem: reportProblem(error) };
     }
   }
 
@@ -103,9 +103,12 @@ export class Artists {
   }
 }
 
-/** Each release once. The full lists come first, since they name the kind that the page leaves out. */
-function merge(releases: AlbumInfo[]): AlbumInfo[] {
+/** All releases of an artist, each once: those on the page and those in the full lists it leads to. */
+export async function readAllReleases(youtube: YouTubeMusic, page: Artist): Promise<AlbumInfo[]> {
+  const lists = await Promise.all(page.moreReleases.map((list) => youtube.releases(list)));
   const merged = new Map<string, AlbumInfo>();
-  for (const release of releases) if (!merged.has(release.id)) merged.set(release.id, release);
+  // The full lists come first, since they name the kind that the page leaves out.
+  for (const release of [...lists.flat(), ...page.releases])
+    if (!merged.has(release.id)) merged.set(release.id, release);
   return [...merged.values()];
 }

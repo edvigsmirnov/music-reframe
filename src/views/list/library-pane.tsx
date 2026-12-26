@@ -1,3 +1,4 @@
+import { widthInDigits } from "../../rules/text-width.ts";
 import { useApp } from "../../state/app.ts";
 import type { LibraryView } from "../../state/library-view.ts";
 import { texts } from "../../texts/en.ts";
@@ -32,11 +33,13 @@ function LibraryBody({ view }: { view: LibraryView }) {
   return <PlaceRows key={view} view={view} />;
 }
 
-/** The length of the longest name, or of the longest line below a name. */
+/** The width in digits of the longest name, or of the longest line below a name. */
 const longestName = (places: FoundPlace[]) =>
   places.reduce(
     (longest, each) =>
-      each.kind === "album" ? longest : Math.max(longest, each.item.name.length, each.item.facts.length),
+      each.kind === "album"
+        ? longest
+        : Math.max(longest, widthInDigits(each.item.name), widthInDigits(each.item.facts)),
     0,
   );
 

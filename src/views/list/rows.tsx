@@ -70,6 +70,16 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
     return row ? Number(row.dataset.index) : -1;
   };
 
+  /** For the menu key: it names the list, which has the focus as a whole, and means the marked row. */
+  const openMarkedMenu = (event: MouseEvent) => {
+    const index = view.focusedIndex();
+    const row = box.current?.querySelector(`[data-index="${index}"]`);
+    if (!row) return openRowMenu(event, index);
+    event.preventDefault();
+    const { left: clientX, bottom: clientY } = row.getBoundingClientRect();
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
+  };
+
   return (
     <div
       class="rows"
@@ -92,6 +102,8 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
         // Read at once: the event names no row any more when the menu is used.
         const index = indexAt(event);
         if (index >= 0) openRowMenu(event, index);
+        // Without the right button it was a key.
+        else if (event.button !== 2) openMarkedMenu(event);
       }}
       {...songDrop}
     >

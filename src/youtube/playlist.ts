@@ -2,6 +2,7 @@ import {
   headSection,
   list,
   need,
+  needList,
   needPage,
   nextToken,
   pageSections,
@@ -75,7 +76,7 @@ export function readPlaylistSongs(answer: unknown): Page<Entry> {
   const shelf = sections.map((section) => part(section, "musicPlaylistShelfRenderer")).find(Boolean);
   // An empty playlist has a message in place of the songs.
   if (!shelf && sections.some(showsMessage)) return { items: [], next: null };
-  const items = list(need(shelf, "the songs of a playlist"), "contents");
+  const items = needList(part(shelf, "contents"), "the songs of a playlist");
   return readSongs(items, nextToken(shelf, items), 0);
 }
 
@@ -83,12 +84,12 @@ export function readPlaylistSongs(answer: unknown): Page<Entry> {
 export function readMoreSongs(answer: unknown, position: number): Page<Entry> {
   const libraryShelf = part(answer, "continuationContents", "musicShelfContinuation");
   if (libraryShelf) {
-    const items = list(libraryShelf, "contents");
+    const items = needList(part(libraryShelf, "contents"), "the next songs of the library");
     return readSongs(items, nextToken(libraryShelf, items), position);
   }
   const actions = list(answer, "onResponseReceivedActions");
   const added = actions.map((action) => part(action, "appendContinuationItemsAction")).find(Boolean);
-  const items = list(need(added, "the next songs of a playlist"), "continuationItems");
+  const items = needList(part(added, "continuationItems"), "the next songs of a playlist");
   return readSongs(items, nextToken(undefined, items), position);
 }
 
@@ -100,7 +101,7 @@ export function readLibrarySongs(answer: unknown): PlaylistStart {
   const sections = pageSections(answer, "a list of the library");
   const shelves = sections.map((section) => part(section, "musicShelfRenderer")).filter(Boolean);
   if (!shelves.length && !sections.some(showsMessage)) need(null, "the songs of the library");
-  const items = shelves.flatMap((shelf) => list(shelf, "contents"));
+  const items = shelves.flatMap((shelf) => needList(part(shelf, "contents"), "the songs of the library"));
   return {
     title: "",
     cover: null,
