@@ -5,10 +5,18 @@ import { es } from "./languages/es.ts";
 import { es419 } from "./languages/es-419.ts";
 import { fr } from "./languages/fr.ts";
 import { frCA } from "./languages/fr-CA.ts";
+import { id } from "./languages/id.ts";
 import { it } from "./languages/it.ts";
+import { ja } from "./languages/ja.ts";
+import { ko } from "./languages/ko.ts";
+import { ms } from "./languages/ms.ts";
 import { pt } from "./languages/pt.ts";
 import { ptPT } from "./languages/pt-PT.ts";
 import { ru } from "./languages/ru.ts";
+import { vi } from "./languages/vi.ts";
+import { zhCN } from "./languages/zh-CN.ts";
+import { zhHK } from "./languages/zh-HK.ts";
+import { zhTW } from "./languages/zh-TW.ts";
 
 /** The lists by the code of their language. */
 export const LANGUAGES: Readonly<Record<string, Language>> = {
@@ -18,10 +26,18 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   "es-419": es419,
   fr,
   "fr-CA": frCA,
+  id,
   it,
+  ja,
+  ko,
+  ms,
   pt,
   "pt-PT": ptPT,
   ru,
+  vi,
+  "zh-CN": zhCN,
+  "zh-HK": zhHK,
+  "zh-TW": zhTW,
 };
 
 /** Languages that use the list of another code: `nb` is Norwegian Bokmål, which YouTube Music calls `no`. */
