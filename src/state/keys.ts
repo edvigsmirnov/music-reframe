@@ -3,24 +3,24 @@ import type { App } from "./app.ts";
 
 /** What the help shows. */
 export const SHORTCUTS: [keys: string, meaning: string][] = [
-  ["Space", texts.keys.togglePlaying],
-  ["Shift + →", texts.keys.next],
-  ["Shift + ←", texts.keys.previous],
+  [texts.keyNames.togglePlaying, texts.keys.togglePlaying],
+  [texts.keyNames.next, texts.keys.next],
+  [texts.keyNames.previous, texts.keys.previous],
   ["S", texts.keys.shuffle],
   ["R", texts.keys.repeat],
   ["L", texts.keys.like],
   ["C", texts.keys.captions],
   ["↑ ↓", texts.keys.move],
-  ["Shift + ↑ ↓", texts.keys.extend],
-  ["Ctrl + A", texts.keys.selectAll],
-  ["Delete", texts.keys.remove],
-  ["Shift + drop", texts.keys.moveByDrop],
-  ["Enter", texts.keys.play],
-  ["Alt + ← →", texts.keys.travel],
-  ["Backspace", texts.keys.backOnRight],
-  ["/ or Ctrl + K", texts.keys.search],
+  [texts.keyNames.extend, texts.keys.extend],
+  [texts.keyNames.selectAll, texts.keys.selectAll],
+  [texts.keyNames.remove, texts.keys.remove],
+  [texts.keyNames.moveByDrop, texts.keys.moveByDrop],
+  [texts.keyNames.play, texts.keys.play],
+  [texts.keyNames.travel, texts.keys.travel],
+  [texts.keyNames.backOnRight, texts.keys.backOnRight],
+  [texts.keyNames.search, texts.keys.search],
   ["Q", texts.keys.queue],
-  ["Esc", texts.keys.close],
+  [texts.keyNames.close, texts.keys.close],
   ["?", texts.keys.showKeys],
 ];
 
@@ -57,11 +57,15 @@ const actions: Record<string, (app: App) => void> = {
   },
 };
 
-const OTHER_ALPHABET = /^(?!\p{Script=Latin})\p{L}$/u;
+/** A letter, or a vowel sign as on Hindi keyboards, of an alphabet other than the Latin one. */
+const OTHER_ALPHABET = /^(?!\p{Script=Latin})[\p{L}\p{M}]/u;
 
-/** What the key types, or its Latin letter when the keyboard is set to another alphabet. */
-const typedSign = ({ key, code }: KeyboardEvent) =>
-  (OTHER_ALPHABET.test(key) && code.match(/^Key([A-Z])$/)?.[1]) || key;
+/** What the key types, or its sign on an English keyboard when it types a letter of another alphabet. */
+function typedSign({ key, code, shiftKey }: KeyboardEvent): string {
+  if (!OTHER_ALPHABET.test(key)) return key;
+  if (code === "Slash") return shiftKey ? "?" : "/";
+  return code.match(/^Key([A-Z])$/)?.[1] ?? key;
+}
 
 /** "Ctrl+a" or "Shift+ArrowUp"; Shift is left out for signs, since it is part of typing them. */
 export function keyName(event: KeyboardEvent): string {

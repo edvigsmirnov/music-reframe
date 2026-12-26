@@ -416,6 +416,22 @@ export const en = {
     close: "Leave a text field, or clear the selection",
     showKeys: "Show these keys",
   },
+  /** The names of the keys in the help, where they have words, as they stand on the keyboards of the language. */
+  keyNames: {
+    togglePlaying: "Space",
+    next: "Shift + →",
+    previous: "Shift + ←",
+    extend: "Shift + ↑ ↓",
+    selectAll: "Ctrl + A",
+    remove: "Delete",
+    /** Shift held while dragged songs are dropped. */
+    moveByDrop: "Shift + drop",
+    play: "Enter",
+    travel: "Alt + ← →",
+    backOnRight: "Backspace",
+    search: "/ or Ctrl + K",
+    close: "Esc",
+  },
 
   loading: "Loading",
   noMatch: "Nothing here matches “{typed}”.",

@@ -13,6 +13,10 @@ const keys: [pressed: Partial<KeyboardEvent>, name: string][] = [
   [{ key: "Л", code: "KeyK", ctrlKey: true }, "Ctrl+k"],
   [{ key: "ж", code: "Semicolon" }, "ж"],
   [{ key: "a", code: "KeyQ" }, "a"],
+  [{ key: "\u0947", code: "KeyS" }, "s"],
+  [{ key: "य", code: "Slash" }, "/"],
+  [{ key: "य़", code: "Slash", shiftKey: true }, "?"],
+  [{ key: ".", code: "Slash" }, "."],
 ];
 for (const [pressed, name] of keys) {
   test(`${JSON.stringify(pressed)} is named "${name}"`, () => {
