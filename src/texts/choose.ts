@@ -1,15 +1,23 @@
 import type { Language } from "./language.ts";
+import { as } from "./languages/as.ts";
+import { bn } from "./languages/bn.ts";
 import { de } from "./languages/de.ts";
 import { en } from "./languages/en.ts";
 import { es } from "./languages/es.ts";
 import { es419 } from "./languages/es-419.ts";
 import { fr } from "./languages/fr.ts";
 import { frCA } from "./languages/fr-CA.ts";
+import { gu } from "./languages/gu.ts";
+import { hi } from "./languages/hi.ts";
 import { id } from "./languages/id.ts";
 import { it } from "./languages/it.ts";
 import { ja } from "./languages/ja.ts";
 import { ko } from "./languages/ko.ts";
+import { mr } from "./languages/mr.ts";
 import { ms } from "./languages/ms.ts";
+import { ne } from "./languages/ne.ts";
+import { or } from "./languages/or.ts";
+import { pa } from "./languages/pa.ts";
 import { pt } from "./languages/pt.ts";
 import { ptPT } from "./languages/pt-PT.ts";
 import { ru } from "./languages/ru.ts";
@@ -20,17 +28,25 @@ import { zhTW } from "./languages/zh-TW.ts";
 
 /** The lists by the code of their language. */
 export const LANGUAGES: Readonly<Record<string, Language>> = {
+  as,
+  bn,
   de,
   en,
   es,
   "es-419": es419,
   fr,
   "fr-CA": frCA,
+  gu,
+  hi,
   id,
   it,
   ja,
   ko,
+  mr,
   ms,
+  ne,
+  or,
+  pa,
   pt,
   "pt-PT": ptPT,
   ru,
