@@ -1,9 +1,12 @@
 import type { Language } from "./language.ts";
+import { af } from "./languages/af.ts";
+import { am } from "./languages/am.ts";
 import { as } from "./languages/as.ts";
 import { be } from "./languages/be.ts";
 import { bg } from "./languages/bg.ts";
 import { bn } from "./languages/bn.ts";
 import { bs } from "./languages/bs.ts";
+import { ca } from "./languages/ca.ts";
 import { cs } from "./languages/cs.ts";
 import { da } from "./languages/da.ts";
 import { de } from "./languages/de.ts";
@@ -12,9 +15,12 @@ import { en } from "./languages/en.ts";
 import { es } from "./languages/es.ts";
 import { es419 } from "./languages/es-419.ts";
 import { et } from "./languages/et.ts";
+import { eu } from "./languages/eu.ts";
 import { fi } from "./languages/fi.ts";
+import { fil } from "./languages/fil.ts";
 import { fr } from "./languages/fr.ts";
 import { frCA } from "./languages/fr-CA.ts";
+import { gl } from "./languages/gl.ts";
 import { gu } from "./languages/gu.ts";
 import { hi } from "./languages/hi.ts";
 import { hr } from "./languages/hr.ts";
@@ -50,6 +56,7 @@ import { sl } from "./languages/sl.ts";
 import { sq } from "./languages/sq.ts";
 import { sr } from "./languages/sr.ts";
 import { sv } from "./languages/sv.ts";
+import { sw } from "./languages/sw.ts";
 import { ta } from "./languages/ta.ts";
 import { te } from "./languages/te.ts";
 import { th } from "./languages/th.ts";
@@ -59,15 +66,19 @@ import { vi } from "./languages/vi.ts";
 import { zhCN } from "./languages/zh-CN.ts";
 import { zhHK } from "./languages/zh-HK.ts";
 import { zhTW } from "./languages/zh-TW.ts";
+import { zu } from "./languages/zu.ts";
 import { serbianInLatin } from "./serbian-latin.ts";
 
 /** The lists by the code of their language. */
 export const LANGUAGES: Readonly<Record<string, Language>> = {
+  af,
+  am,
   as,
   be,
   bg,
   bn,
   bs,
+  ca,
   cs,
   da,
   de,
@@ -76,9 +87,12 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   es,
   "es-419": es419,
   et,
+  eu,
   fi,
+  fil,
   fr,
   "fr-CA": frCA,
+  gl,
   gu,
   hi,
   hr,
@@ -115,6 +129,7 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   sr,
   "sr-Latn": serbianInLatin(sr),
   sv,
+  sw,
   ta,
   te,
   th,
@@ -124,6 +139,7 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   "zh-CN": zhCN,
   "zh-HK": zhHK,
   "zh-TW": zhTW,
+  zu,
 };
 
 /** Languages that use the list of another code: `nb` is Norwegian Bokmål, which YouTube Music calls `no`. */
