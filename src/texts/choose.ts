@@ -12,15 +12,24 @@ import { hi } from "./languages/hi.ts";
 import { id } from "./languages/id.ts";
 import { it } from "./languages/it.ts";
 import { ja } from "./languages/ja.ts";
+import { km } from "./languages/km.ts";
+import { kn } from "./languages/kn.ts";
 import { ko } from "./languages/ko.ts";
+import { lo } from "./languages/lo.ts";
+import { ml } from "./languages/ml.ts";
 import { mr } from "./languages/mr.ts";
 import { ms } from "./languages/ms.ts";
+import { my } from "./languages/my.ts";
 import { ne } from "./languages/ne.ts";
 import { or } from "./languages/or.ts";
 import { pa } from "./languages/pa.ts";
 import { pt } from "./languages/pt.ts";
 import { ptPT } from "./languages/pt-PT.ts";
 import { ru } from "./languages/ru.ts";
+import { si } from "./languages/si.ts";
+import { ta } from "./languages/ta.ts";
+import { te } from "./languages/te.ts";
+import { th } from "./languages/th.ts";
 import { vi } from "./languages/vi.ts";
 import { zhCN } from "./languages/zh-CN.ts";
 import { zhHK } from "./languages/zh-HK.ts";
@@ -41,15 +50,24 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   id,
   it,
   ja,
+  km,
+  kn,
   ko,
+  lo,
+  ml,
   mr,
   ms,
+  my,
   ne,
   or,
   pa,
   pt,
   "pt-PT": ptPT,
   ru,
+  si,
+  ta,
+  te,
+  th,
   vi,
   "zh-CN": zhCN,
   "zh-HK": zhHK,
