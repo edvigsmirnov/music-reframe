@@ -1,3 +1,4 @@
+import { textsTag } from "./texts/texts.ts";
 import pageStyle from "./views/page.css";
 import style from "./views/style.css";
 
@@ -19,6 +20,8 @@ export const isPageWindowOpen = () => document.querySelector("tp-yt-iron-overlay
 /** Our place over the page: a closed shadow root, so neither the page's styles nor ours reach the other. */
 export function openScreen() {
   const host = document.createElement("music-reframe");
+  // Screen readers and the choice of letter shapes follow it.
+  host.lang = textsTag;
   const shadow = host.attachShadow({ mode: "closed" });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(style);

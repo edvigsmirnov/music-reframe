@@ -183,5 +183,9 @@ export function textsIn({ language, tag }: Choice) {
 /** YouTube Music has set the language of its page before the extension starts; the tests have no page and get English. */
 const pageTag = typeof document === "undefined" ? "en" : document.documentElement.lang;
 
-/** The texts in the language of the page. */
-export const texts = textsIn(chooseLanguage(pageTag));
+const choice = chooseLanguage(pageTag);
+
+/** The language of `texts`: that of the page, or English when there is no list for it. */
+export const textsTag = choice.tag;
+
+export const texts = textsIn(choice);

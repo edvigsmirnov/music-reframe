@@ -1,6 +1,8 @@
 /* Nothing of the page's own look comes in from outside. */
 :host {
   all: initial;
+  /* `all` leaves the direction, and a page in Arabic would mirror half of our screen. */
+  direction: ltr;
 }
 .root {
   position: fixed;

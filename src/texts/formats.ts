@@ -9,11 +9,11 @@ const WITHOUT_WORDS = "sv";
 export function formatsOf(tag: string) {
   // For a language it does not know, the browser would use its own one.
   const isKnown = Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
-  const known = isKnown ? tag : WITHOUT_WORDS;
+  const knownTag = isKnown ? tag : WITHOUT_WORDS;
   const dateStyle = isKnown ? "medium" : "short";
-  const numbers = new Intl.NumberFormat(known, DIGITS);
-  const dates = new Intl.DateTimeFormat(known, { ...DATES, dateStyle });
-  const datesAndTimes = new Intl.DateTimeFormat(known, { ...DATES, dateStyle, timeStyle: "short" });
+  const numbers = new Intl.NumberFormat(knownTag, DIGITS);
+  const dates = new Intl.DateTimeFormat(knownTag, { ...DATES, dateStyle });
+  const datesAndTimes = new Intl.DateTimeFormat(knownTag, { ...DATES, dateStyle, timeStyle: "short" });
   return {
     number: (value: number) => numbers.format(value),
     date: (day: Date) => dates.format(day),

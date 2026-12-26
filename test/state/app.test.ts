@@ -241,6 +241,18 @@ test("songs added and a playlist made on the normal page show after the way back
   assert.ok(app.playlists.list.value?.some(({ id }) => id === "PLmade"));
 });
 
+test("the queue names the listening history when it plays from there", async () => {
+  const { youtube, start } = await setUp();
+  const app = await start();
+  app.openList({ kind: "library", id: "history" });
+  await youtube.settled();
+  const view = app.lists.songView.value;
+  assert.ok(view, "the history is open as the list");
+  app.playView(view, 0);
+  await youtube.settled();
+  assert.equal(app.player.queue.value?.source?.title, texts.librarySources.history);
+});
+
 test("opening YouTube Music's settings keeps our screen", async () => {
   const { start } = await setUp({ showNormalPage: () => assert.fail("the normal page took the place of our screen") });
   const app = await start();
@@ -377,6 +389,21 @@ test("a deleted playlist closes in the middle and on the right, and the next sta
     youtube.music.playlists.some(({ id }) => id === "PLmine"),
     false,
   );
+});
+
+test("an edit that YouTube Music refuses says what was not finished and why", async (t) => {
+  const { youtube, app } = await withOwnPlaylist(t);
+  await app.playlists.open("PLmine");
+  const [first] = app.playlists.playlist("PLmine").value.playlist?.entries ?? [];
+  assert.ok(first, "the playlist has a song");
+  const { playlists } = youtube.music;
+  playlists.splice(
+    playlists.findIndex(({ id }) => id === "PLmine"),
+    1,
+  );
+  await app.editing.remove({ playlistId: "PLmine", entries: [first] });
+  await youtube.settled();
+  assert.equal(app.messages.current.value?.text, "Not finished: Removed 1 song from Mine (YouTube Music refused it)");
 });
 
 test("the way back does not lead to a deleted playlist", async (t) => {
