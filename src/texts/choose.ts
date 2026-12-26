@@ -3,8 +3,10 @@ import { as } from "./languages/as.ts";
 import { be } from "./languages/be.ts";
 import { bg } from "./languages/bg.ts";
 import { bn } from "./languages/bn.ts";
+import { bs } from "./languages/bs.ts";
 import { cs } from "./languages/cs.ts";
 import { de } from "./languages/de.ts";
+import { el } from "./languages/el.ts";
 import { en } from "./languages/en.ts";
 import { es } from "./languages/es.ts";
 import { es419 } from "./languages/es-419.ts";
@@ -12,6 +14,8 @@ import { fr } from "./languages/fr.ts";
 import { frCA } from "./languages/fr-CA.ts";
 import { gu } from "./languages/gu.ts";
 import { hi } from "./languages/hi.ts";
+import { hr } from "./languages/hr.ts";
+import { hu } from "./languages/hu.ts";
 import { id } from "./languages/id.ts";
 import { it } from "./languages/it.ts";
 import { ja } from "./languages/ja.ts";
@@ -30,18 +34,23 @@ import { pa } from "./languages/pa.ts";
 import { pl } from "./languages/pl.ts";
 import { pt } from "./languages/pt.ts";
 import { ptPT } from "./languages/pt-PT.ts";
+import { ro } from "./languages/ro.ts";
 import { ru } from "./languages/ru.ts";
 import { si } from "./languages/si.ts";
 import { sk } from "./languages/sk.ts";
 import { sl } from "./languages/sl.ts";
+import { sq } from "./languages/sq.ts";
+import { sr } from "./languages/sr.ts";
 import { ta } from "./languages/ta.ts";
 import { te } from "./languages/te.ts";
 import { th } from "./languages/th.ts";
+import { tr } from "./languages/tr.ts";
 import { uk } from "./languages/uk.ts";
 import { vi } from "./languages/vi.ts";
 import { zhCN } from "./languages/zh-CN.ts";
 import { zhHK } from "./languages/zh-HK.ts";
 import { zhTW } from "./languages/zh-TW.ts";
+import { serbianInLatin } from "./serbian-latin.ts";
 
 /** The lists by the code of their language. */
 export const LANGUAGES: Readonly<Record<string, Language>> = {
@@ -49,8 +58,10 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   be,
   bg,
   bn,
+  bs,
   cs,
   de,
+  el,
   en,
   es,
   "es-419": es419,
@@ -58,6 +69,8 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   "fr-CA": frCA,
   gu,
   hi,
+  hr,
+  hu,
   id,
   it,
   ja,
@@ -76,13 +89,18 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   pl,
   pt,
   "pt-PT": ptPT,
+  ro,
   ru,
   si,
   sk,
   sl,
+  sq,
+  sr,
+  "sr-Latn": serbianInLatin(sr),
   ta,
   te,
   th,
+  tr,
   uk,
   vi,
   "zh-CN": zhCN,
