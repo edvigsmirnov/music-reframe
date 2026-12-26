@@ -3,7 +3,7 @@ import { Fragment } from "preact";
 import type { OwnSong } from "../../rules/matching.ts";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { SEARCH_KINDS, type SearchKind } from "../../youtube/search.ts";
 import type { Found, PlaylistInfo } from "../../youtube/types.ts";
 import { Choices } from "../common.tsx";

@@ -2,7 +2,7 @@ import type { Signal } from "@preact/signals";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { type Dialog, useApp } from "../state/app.ts";
 import { SHORTCUTS } from "../state/keys.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 
 export function DialogView() {
   const { dialog } = useApp();

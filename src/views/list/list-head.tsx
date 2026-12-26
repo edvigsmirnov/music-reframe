@@ -5,7 +5,7 @@ import { useApp } from "../../state/app.ts";
 import type { LibraryView } from "../../state/library-view.ts";
 import type { ListView } from "../../state/list-view.ts";
 import { toggled } from "../../state/settings.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Choices, IconButton } from "../common.tsx";
 import { DuplicatesButton } from "../duplicates-button.tsx";
 import { Icon } from "../icon.tsx";

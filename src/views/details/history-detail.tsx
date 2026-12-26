@@ -1,7 +1,7 @@
 import { useApp } from "../../state/app.ts";
 import { ALL_EDITS, canDismiss, type HistoryRow, waitsForUser } from "../../state/edit-actions.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Empty } from "../common.tsx";
 
 /** The changes of all playlists, or of one, the last one first. */

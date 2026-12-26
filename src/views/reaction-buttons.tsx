@@ -1,6 +1,6 @@
 import { useComputed, useSignal } from "@preact/signals";
 import { useApp } from "../state/app.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Song } from "../youtube/types.ts";
 import { Icon } from "./icon.tsx";
 

@@ -1,7 +1,7 @@
 import type { SongPart } from "../../library/song-details.ts";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Choices, Empty } from "../common.tsx";
 import { AlbumLink, ArtistLinks } from "../links.tsx";
 import { Card } from "../small-rows.tsx";

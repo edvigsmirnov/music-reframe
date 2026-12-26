@@ -4,7 +4,7 @@ import { matches } from "../rules/matching.ts";
 import { isSamePlace, type MusicPlace, type Place } from "../rules/places.ts";
 import { PLAYLIST_ORDERS } from "../rules/playlist-order.ts";
 import { useApp } from "../state/app.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { PlaylistInfo } from "../youtube/types.ts";
 import { Cut, IconButton, TryAgain } from "./common.tsx";
 import { Icon } from "./icon.tsx";

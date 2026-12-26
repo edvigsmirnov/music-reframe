@@ -4,7 +4,7 @@ import type { Playlist, Playlists } from "../library/playlists.ts";
 import { arrange } from "../rules/arranging.ts";
 import type { Step } from "../rules/edit-steps.ts";
 import type { Sort } from "../rules/sorting.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import { MAX_TITLE_LETTERS } from "../youtube/edits.ts";
 import type { Entry, Like, Privacy, Song } from "../youtube/types.ts";
 import type { OpenLists } from "./open-lists.ts";
@@ -316,7 +316,7 @@ export class EditActions {
   async setPrivacy(playlistId: string, privacy: Privacy): Promise<void> {
     const playlist = this.#playlist(playlistId);
     if (!playlist || playlist.privacy === privacy) return;
-    const label = texts.changedPrivacy(playlist.title, texts.privacies[privacy]);
+    const label = texts.changedPrivacy(playlist.title, privacy);
     await this.#makeAndSay(label, [{ kind: "head", playlistId, change: { privacy } }]);
   }
 

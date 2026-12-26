@@ -1,6 +1,6 @@
 import { useApp } from "../state/app.ts";
 import type { Suggestion } from "../state/search-field.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Found } from "../youtube/types.ts";
 import { Cover, Cut } from "./common.tsx";
 import { Icon } from "./icon.tsx";

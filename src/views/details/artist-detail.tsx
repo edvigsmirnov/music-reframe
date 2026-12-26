@@ -4,7 +4,7 @@ import { isAnswered } from "../../library/albums.ts";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
 import { toggled } from "../../state/settings.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import type { AlbumInfo, Artist } from "../../youtube/types.ts";
 import { Choices, IconButton } from "../common.tsx";
 import { Icon } from "../icon.tsx";

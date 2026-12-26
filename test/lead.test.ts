@@ -5,7 +5,7 @@ import type { Screen } from "../src/screen.ts";
 import type { App } from "../src/state/app.ts";
 import type { BrowserHistory } from "../src/state/open-lists.ts";
 import { openSettings } from "../src/state/settings.ts";
-import { texts } from "../src/texts/en.ts";
+import { texts } from "../src/texts/texts.ts";
 import { MemoryStore } from "./memory-store.ts";
 import { PretendYouTube } from "./pretend/pretend-youtube.ts";
 

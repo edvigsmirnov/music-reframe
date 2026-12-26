@@ -4,7 +4,7 @@ import { type App, createApp, type Surroundings } from "./state/app.ts";
 import { pressKey } from "./state/keys.ts";
 import { readSettingsAgain, type Settings } from "./state/settings.ts";
 import type { RecordStore } from "./storage/storage.ts";
-import { texts } from "./texts/en.ts";
+import { texts } from "./texts/texts.ts";
 
 type Parts = Pick<Surroundings, "history" | "placeVideo" | "saveFile"> & {
   screen: Screen;

@@ -3,7 +3,7 @@ import { useApp } from "../state/app.ts";
 import type { OwnRows } from "../state/edit-actions.ts";
 import type { MenuEntry } from "../state/menu.ts";
 import { toggled } from "../state/settings.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Named, Privacy, Song } from "../youtube/types.ts";
 
 const PRIVACIES: Privacy[] = ["PRIVATE", "UNLISTED", "PUBLIC"];

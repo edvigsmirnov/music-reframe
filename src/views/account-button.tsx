@@ -1,5 +1,5 @@
 import { useApp } from "../state/app.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 
 const SWITCH_ADDRESS = "https://www.youtube.com/channel_switcher";
 const GOOGLE_ADDRESS = "https://myaccount.google.com/";

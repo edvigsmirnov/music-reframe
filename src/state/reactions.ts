@@ -1,7 +1,7 @@
 import type { Follows } from "../library/follows.ts";
 import type { Likes } from "../library/likes.ts";
 import type { NewReleases } from "../library/new-releases.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Like, Song } from "../youtube/types.ts";
 import type { ScreenMessages } from "./screen-messages.ts";
 

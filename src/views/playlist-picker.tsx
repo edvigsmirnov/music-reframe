@@ -2,7 +2,7 @@ import { useSignal } from "@preact/signals";
 import { matches } from "../rules/matching.ts";
 import { useApp } from "../state/app.ts";
 import type { Picking } from "../state/menu.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import { Cut } from "./common.tsx";
 import { Icon } from "./icon.tsx";
 

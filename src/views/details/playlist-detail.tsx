@@ -2,7 +2,7 @@ import { useComputed, useSignalEffect } from "@preact/signals";
 import { useRef } from "preact/hooks";
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { DuplicatesButton } from "../duplicates-button.tsx";
 import { Notice } from "../list/list-states.tsx";
 import { Card, PlaceActions, SongRow } from "../small-rows.tsx";

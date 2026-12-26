@@ -1,7 +1,7 @@
 import { widthInDigits } from "../../rules/text-width.ts";
 import { useApp } from "../../state/app.ts";
 import type { LibraryView } from "../../state/library-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import type { FoundPlace } from "../../youtube/types.ts";
 import { Empty } from "../common.tsx";
 import { FoundPlaceRow, idOfPlace } from "../small-rows.tsx";

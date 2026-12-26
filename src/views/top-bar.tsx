@@ -3,7 +3,7 @@ import { ACROSS_ALL, INSIDE_EACH } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
 import { ALL_EDITS } from "../state/edit-actions.ts";
 import { TEXT_SCALES } from "../state/settings.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import { AccountButton } from "./account-button.tsx";
 import { IconButton } from "./common.tsx";
 import { Logo } from "./logo.tsx";

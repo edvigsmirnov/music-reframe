@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { useApp } from "../../state/app.ts";
 import type { ListView } from "../../state/list-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { IconButton } from "../common.tsx";
 
 type ActionProps = { label: string; hint?: string; run: (event: MouseEvent) => void };

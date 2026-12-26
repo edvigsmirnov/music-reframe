@@ -3,7 +3,7 @@ import type { Release } from "../../library/new-releases.ts";
 import { type Age, ageOf, dayAt } from "../../rules/days.ts";
 import { useApp } from "../../state/app.ts";
 import type { ReleasesView } from "../../state/releases-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Choices, Empty, IconButton } from "../common.tsx";
 import { namesOf } from "../links.tsx";
 import { PlaceRow } from "../small-rows.tsx";

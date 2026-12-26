@@ -4,7 +4,7 @@ import { clock } from "../rules/clock.ts";
 import type { MusicPlace } from "../rules/places.ts";
 import { useApp } from "../state/app.ts";
 import type { OwnRows } from "../state/edit-actions.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Found, FoundPlace, Song } from "../youtube/types.ts";
 import { Cover, Cut, IconButton } from "./common.tsx";
 import { Icon } from "./icon.tsx";

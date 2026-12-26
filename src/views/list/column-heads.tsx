@@ -1,6 +1,6 @@
 import type { SortColumn } from "../../rules/sorting.ts";
 import type { ListView } from "../../state/list-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 
 export function ColumnHeads({ view, isLarge }: { view: ListView; isLarge: boolean }) {
   const sort = view.sort.value;

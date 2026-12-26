@@ -1,5 +1,5 @@
 import type { Problem } from "../../library/youtube-music.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Empty, TryAgain } from "../common.tsx";
 
 type NoticeProps = { problem: Problem | null; isComplete: boolean; retry: () => void };

@@ -45,7 +45,7 @@ The music in the pictures is made up.
 - The library lists its songs, albums and artists, the artists you follow and the history.
 - Songs can be dragged into the queue and within it, and "Play next" puts one after the playing song. Shuffle keeps songs
   of the same artist apart and plays recently heard songs later; plain random order is a setting.
-- A radio starts from a song, an album, an artist or a playlist, and brings more songs as it plays.
+- A mix starts from a song, an album, an artist or a playlist, and brings more songs as it plays.
 - Songs can be liked and disliked, and artists followed.
 - A song shows its lyrics, credits and related music, and a video its captions.
 - "New releases" lists what the artists you follow released in the last twelve months, by date. It is read once a day.

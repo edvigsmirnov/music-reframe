@@ -5,7 +5,7 @@ import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { dayAt } from "../../src/rules/days.ts";
 import { PlaylistFiles } from "../../src/state/playlist-files.ts";
 import { ScreenMessages } from "../../src/state/screen-messages.ts";
-import { texts } from "../../src/texts/en.ts";
+import { texts } from "../../src/texts/texts.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { PretendYouTube, SONGS_PER_ANSWER } from "../pretend/pretend-youtube.ts";
 

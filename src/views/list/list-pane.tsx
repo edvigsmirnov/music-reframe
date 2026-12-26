@@ -4,7 +4,7 @@ import { LibraryView } from "../../state/library-view.ts";
 import type { ListView } from "../../state/list-view.ts";
 import { RecommendedView } from "../../state/recommended-view.ts";
 import { ReleasesView } from "../../state/releases-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Empty } from "../common.tsx";
 import { useSongDrop } from "../song-drop.ts";
 import { ColumnHeads } from "./column-heads.tsx";

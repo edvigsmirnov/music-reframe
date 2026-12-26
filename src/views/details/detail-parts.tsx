@@ -1,7 +1,7 @@
 import { type ComponentChildren, createContext, Fragment, type RefObject } from "preact";
 import { useContext } from "preact/hooks";
 import type { Problem } from "../../library/youtube-music.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import type { Shelf } from "../../youtube/shelves.ts";
 import { Empty, TryAgain } from "../common.tsx";
 import { FoundRows } from "../small-rows.tsx";

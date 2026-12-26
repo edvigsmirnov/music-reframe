@@ -8,7 +8,7 @@ import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { Player } from "../../src/player/player.ts";
 import { QueueActions } from "../../src/state/queue-actions.ts";
 import { ScreenMessages } from "../../src/state/screen-messages.ts";
-import { texts } from "../../src/texts/en.ts";
+import { texts } from "../../src/texts/texts.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { nextAnswer } from "../pretend/discovery-answers.ts";

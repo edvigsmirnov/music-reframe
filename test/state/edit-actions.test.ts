@@ -7,7 +7,7 @@ import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { canDismiss, EditActions } from "../../src/state/edit-actions.ts";
 import { RightSide } from "../../src/state/right-side.ts";
 import { ScreenMessages } from "../../src/state/screen-messages.ts";
-import { texts } from "../../src/texts/en.ts";
+import { texts } from "../../src/texts/texts.ts";
 import type { Song } from "../../src/youtube/types.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { PretendYouTube } from "../pretend/pretend-youtube.ts";

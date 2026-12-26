@@ -6,11 +6,13 @@ import { clock } from "./clock.ts";
 const UTF8_MARK = "\uFEFF";
 /** A cell that begins like this is a formula to a spreadsheet, and the titles come from strangers. */
 const FORMULA_START = /^[=+\-@\t\r]/;
+/** English in every language: services that take such files in look for these words. */
+const HEADS = ["Playlist", "Title", "Artists", "Album", "Length", "Address"];
 
 type Titled = { title: string; entries: Entry[] };
 
-/** Songs of playlists as a table in CSV (RFC 4180), a row for each; `heads` names the six columns. */
-export function playlistTable(playlists: Titled[], heads: string[]): string {
+/** Songs of playlists as a table in CSV (RFC 4180), a row for each. */
+export function playlistTable(playlists: Titled[]): string {
   const rows = playlists.flatMap(({ title, entries }) =>
     entries.map(({ song }) => [
       title,
@@ -21,7 +23,7 @@ export function playlistTable(playlists: Titled[], heads: string[]): string {
       isDeletedVideo(song) ? "" : `https://music.youtube.com/watch?v=${song.videoId}`,
     ]),
   );
-  return UTF8_MARK + [heads, ...rows].map((cells) => `${cells.map(cellOf).join(",")}\r\n`).join("");
+  return UTF8_MARK + [HEADS, ...rows].map((cells) => `${cells.map(cellOf).join(",")}\r\n`).join("");
 }
 
 function cellOf(text: string): string {

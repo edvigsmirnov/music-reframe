@@ -1,5 +1,5 @@
 import { useApp } from "../state/app.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import { DetailsPane } from "./details/details-pane.tsx";
 import { QueuePane } from "./queue-pane.tsx";
 import { QueueResizer, Resizer } from "./resizer.tsx";

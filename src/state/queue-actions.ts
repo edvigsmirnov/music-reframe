@@ -6,7 +6,7 @@ import { waitFor } from "../library/wait-for.ts";
 import type { YouTubeMusic } from "../library/youtube-music.ts";
 import type { Player } from "../player/player.ts";
 import type { MusicPlace } from "../rules/places.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { RadioStart, Song } from "../youtube/types.ts";
 import type { ScreenMessages } from "./screen-messages.ts";
 

@@ -2,7 +2,7 @@ import { useMemo } from "preact/hooks";
 import type { Playlist } from "../library/playlists.ts";
 import { duplicateGroups } from "../rules/duplicates.ts";
 import { useApp } from "../state/app.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 
 /** Says how many songs an own playlist holds more than once, and leads to them; nothing when there are none. */
 export function DuplicatesButton({ playlist: { id, entries, isOwn } }: { playlist: Playlist }) {

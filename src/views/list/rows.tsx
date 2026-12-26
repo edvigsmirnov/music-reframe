@@ -4,7 +4,7 @@ import { clock } from "../../rules/clock.ts";
 import type { NumberedEntry } from "../../rules/sorting.ts";
 import { useApp } from "../../state/app.ts";
 import type { ListView } from "../../state/list-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Cover, Cut, IconButton } from "../common.tsx";
 import { Icon } from "../icon.tsx";
 import { AlbumLink, ArtistLinks, CutLinks, isOnControl, namesOf } from "../links.tsx";

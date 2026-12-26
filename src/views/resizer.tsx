@@ -1,6 +1,6 @@
 import type { Signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 
 /** The list keeps this width while a side grows; style.css applies the same limit when the window shrinks. */
 const MIN_LIST_WIDTH_PX = 360;

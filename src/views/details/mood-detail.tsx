@@ -1,6 +1,6 @@
 import { useApp } from "../../state/app.ts";
 import type { OpenDetail } from "../../state/right-side.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Empty } from "../common.tsx";
 import { Shelves, Waiting } from "./detail-parts.tsx";
 

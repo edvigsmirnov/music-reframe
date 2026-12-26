@@ -10,7 +10,7 @@ import { Playlists } from "../../src/library/playlists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { Reactions } from "../../src/state/reactions.ts";
 import { ScreenMessages } from "../../src/state/screen-messages.ts";
-import { texts } from "../../src/texts/en.ts";
+import { texts } from "../../src/texts/texts.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { PretendYouTube } from "../pretend/pretend-youtube.ts";

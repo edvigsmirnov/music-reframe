@@ -4,7 +4,7 @@ import { type App, createApp } from "../../src/state/app.ts";
 import { LibraryView } from "../../src/state/library-view.ts";
 import type { BrowserHistory } from "../../src/state/open-lists.ts";
 import { openSettings } from "../../src/state/settings.ts";
-import { texts } from "../../src/texts/en.ts";
+import { texts } from "../../src/texts/texts.ts";
 import { entry } from "../made-songs.ts";
 import { MemoryStore } from "../memory-store.ts";
 import { ALL_SONGS, channelOf } from "../pretend/answers.ts";

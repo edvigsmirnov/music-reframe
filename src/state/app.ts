@@ -34,7 +34,7 @@ import { orderPlaylists } from "../rules/playlist-order.ts";
 import { type Presence, presenceIn } from "../rules/same-song.ts";
 import { randomOrder, spreadOrder } from "../rules/shuffle.ts";
 import type { RecordStore } from "../storage/storage.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Account, AlbumInfo, Entry, Found, PlaylistInfo, Song } from "../youtube/types.ts";
 import { Dragging } from "./dragging.ts";
 import { DuplicatesView } from "./duplicates-view.ts";

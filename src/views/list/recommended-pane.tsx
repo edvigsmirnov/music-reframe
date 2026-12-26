@@ -5,7 +5,7 @@ import { isFixedBlock } from "../../rules/blocks.ts";
 import { useApp } from "../../state/app.ts";
 import type { Block, RecommendedView } from "../../state/recommended-view.ts";
 import { toggled } from "../../state/settings.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import type { Shelf } from "../../youtube/shelves.ts";
 import type { Found } from "../../youtube/types.ts";
 import { Empty, IconButton, TryAgain } from "../common.tsx";

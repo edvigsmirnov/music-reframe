@@ -4,7 +4,7 @@ import type { Copy } from "../../rules/duplicates.ts";
 import { ACROSS_ALL, INSIDE_EACH } from "../../rules/places.ts";
 import { useApp } from "../../state/app.ts";
 import { type DuplicateGroup, type DuplicatesView, rowKeyOf } from "../../state/duplicates-view.ts";
-import { texts } from "../../texts/en.ts";
+import { texts } from "../../texts/texts.ts";
 import { Choices, Cover, Empty, IconButton } from "../common.tsx";
 import { isOnControl, namesOf } from "../links.tsx";
 import { useMenus } from "../menus.ts";

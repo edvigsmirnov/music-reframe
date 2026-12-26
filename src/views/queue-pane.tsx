@@ -1,6 +1,6 @@
 import { clock } from "../rules/clock.ts";
 import { useApp } from "../state/app.ts";
-import { texts } from "../texts/en.ts";
+import { texts } from "../texts/texts.ts";
 import type { Song } from "../youtube/types.ts";
 import { Cover, IconButton } from "./common.tsx";
 import { Icon } from "./icon.tsx";
