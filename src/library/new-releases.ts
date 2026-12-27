@@ -26,6 +26,8 @@ type StoredReleases = {
   releases: Release[];
   /** When the page of each artist was last asked for, also when it could not be read. */
   readAt: Record<string, number>;
+  /** Up to when all releases of each artist are known: the last reading in which nothing was unreadable. */
+  completeAt?: Record<string, number>;
   /** The artists whose releases could all be read once. */
   knownArtistIds: string[];
   /** The language of the kinds of the releases. */
@@ -162,9 +164,9 @@ export class NewReleases {
     try {
       const page = await this.#youtube.artist(artistId);
       const firstYear = yearOf(yearBefore(this.#today()));
-      const { readAt, knownArtistIds } = this.#stored.value;
+      const { completeAt, knownArtistIds } = this.#stored.value;
       const isFirstTime = !knownArtistIds.includes(artistId);
-      const needsAll = isFirstTime || this.#now() - (readAt[artistId] ?? 0) >= PAGE_ENOUGH_MS;
+      const needsAll = this.#now() - (completeAt?.[artistId] ?? 0) >= PAGE_ENOUGH_MS;
       const releases = needsAll ? await readAllReleases(this.#youtube, page) : page.releases;
       const onPage = new Set(page.releases.map(({ id }) => id));
       let isWhole = true;
@@ -193,6 +195,7 @@ export class NewReleases {
       join(this.#stored.value, {
         releases: [...listed.values()].map((release) => ({ ...release, artistIds: [artistId] })),
         readAt: { [artistId]: this.#now() },
+        completeAt: isWhole ? { [artistId]: this.#now() } : {},
         knownArtistIds: isWhole ? [artistId] : [],
       }),
     );
@@ -263,7 +266,7 @@ export class NewReleases {
     const stored = await this.#shelf.read("new-releases");
     if (!stored || stored.language === this.#youtube.language) return stored;
     const releases = stored.releases.map((release) => ({ ...release, album: { ...release.album, kind: null } }));
-    return { ...stored, releases, readAt: {} };
+    return { ...stored, releases, readAt: {}, completeAt: {} };
   }
 }
 
@@ -279,8 +282,15 @@ function join(one: StoredReleases, other: StoredReleases): StoredReleases {
     const album = { ...known.album, kind: known.album.kind ?? release.album.kind };
     releases.set(album.id, { ...known, album, artistIds, isSeen: known.isSeen || release.isSeen });
   }
-  const readAt = { ...one.readAt };
-  for (const [id, time] of Object.entries(other.readAt)) readAt[id] = Math.max(time, readAt[id] ?? 0);
+  const readAt = laterTimes(one.readAt, other.readAt);
+  const completeAt = laterTimes(one.completeAt, other.completeAt);
   const knownArtistIds = [...new Set([...one.knownArtistIds, ...other.knownArtistIds])];
-  return { releases: [...releases.values()], readAt, knownArtistIds };
+  return { releases: [...releases.values()], readAt, completeAt, knownArtistIds };
+}
+
+/** The later time of each artist. */
+function laterTimes(one: Record<string, number> = {}, other: Record<string, number> = {}): Record<string, number> {
+  const times = { ...one };
+  for (const [id, time] of Object.entries(other)) times[id] = Math.max(time, times[id] ?? 0);
+  return times;
 }

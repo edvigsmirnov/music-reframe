@@ -7,6 +7,7 @@ import { LibraryPlaces } from "../../src/library/library-places.ts";
 import { NewReleases } from "../../src/library/new-releases.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { MemoryStore } from "../memory-store.ts";
+import type { DemoAlbum, DemoArtist } from "../pretend/music.ts";
 import { PretendYouTube, pageAskedBy } from "../pretend/pretend-youtube.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -67,9 +68,9 @@ test("at the first reading only releases of the last two weeks are new", async (
   assert.deepEqual(idsOf(newReleases.unseen.value), [recent]);
 });
 
-test("the first reading finds the releases that the page of the artist leaves out", async () => {
-  const { youtube, artist, start } = setUp();
-  const { albums, songs } = youtube.music;
+/** Publishes nine releases of the artist, of which the page of the artist leaves out the last ones. */
+function publishMany({ music }: PretendYouTube, artist: DemoArtist): DemoAlbum[] {
+  const { albums, songs } = music;
   const model = albums.find((album) => album.artist === artist);
   const song = model?.songs[0];
   assert.ok(model && song, "the artist has an album with a song");
@@ -81,9 +82,76 @@ test("the first reading finds the releases that the page of the artist leaves ou
   });
   albums.push(...made);
   songs.push(...made.flatMap((album) => album.songs));
+  return made;
+}
+
+/** Answers for some pages in a form nobody knows, until the function it gives is called. */
+function makeUnreadable(youtube: PretendYouTube, isUnreadable: (pageId: string) => boolean): () => void {
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    return isUnreadable(String(pageAskedBy(send))) ? ("{}" as typeof answer) : answer;
+  };
+  return () => {
+    youtube.call = call;
+  };
+}
+
+test("the first reading finds the releases that the page of the artist leaves out", async () => {
+  const { youtube, artist, start } = setUp();
+  const made = publishMany(youtube, artist);
   const { newReleases } = start();
   await newReleases.read();
   assert.deepEqual(new Set(idsOf(newReleases.releases.value)), new Set(made.map(({ id }) => id)));
+});
+
+test("a release without a year that the page of the artist leaves out does not count", async () => {
+  const { youtube, artist, start } = setUp();
+  const made = publishMany(youtube, artist);
+  const undated = made.at(-1);
+  assert.ok(undated, "there are releases");
+  Object.assign(undated, { year: Number.NaN, releasedOn: "undated" });
+  const { newReleases } = start();
+  await newReleases.read();
+  const dated = made.filter((album) => album !== undated).map(({ id }) => id);
+  assert.deepEqual(new Set(idsOf(newReleases.releases.value)), new Set(dated));
+});
+
+for (const [what, start] of [
+  ["page of the artist", "UC"],
+  ["full list of releases", "MPAD"],
+  ["page of each release", "MPREb_many"],
+] as const) {
+  test(`all releases of a week are found the day after the ${what} could not be read`, async () => {
+    const { youtube, artist, clock, start: open } = setUp();
+    const { newReleases } = open();
+    await newReleases.read();
+    const made = publishMany(youtube, artist);
+    clock.time += 7 * DAY_MS;
+    const makeReadable = makeUnreadable(youtube, (pageId) => pageId.startsWith(start));
+    await newReleases.read();
+    makeReadable();
+    clock.time += DAY_MS;
+    await newReleases.read();
+    assert.deepEqual(new Set(idsOf(newReleases.releases.value)), new Set(made.map(({ id }) => id)));
+  });
+}
+
+test("releases that the page leaves out have the words of the new language the day after a failed reading", async () => {
+  const { youtube, artist, clock, start } = setUp();
+  const made = publishMany(youtube, artist);
+  await start("en").newReleases.read();
+  for (const album of made) Object.assign(album, { type: "Альбом" });
+  const { newReleases } = start("ru-RU");
+  const makeReadable = makeUnreadable(youtube, (pageId) => pageId.startsWith("MPAD"));
+  await newReleases.read();
+  makeReadable();
+  clock.time += DAY_MS;
+  await newReleases.read();
+  assert.deepEqual(
+    newReleases.releases.value.map(({ album }) => album.kind),
+    made.map(() => "Альбом"),
+  );
 });
 
 for (const [days, listsRead] of [
