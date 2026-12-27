@@ -81,7 +81,8 @@ button {
   border-radius: 4px;
 }
 .cut {
-  overflow: hidden;
+  /* Only sideways: letters such as those of Telugu and Khmer reach out of their line. */
+  overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
@@ -172,6 +173,7 @@ input:is([type="search"], [type="text"]) {
   padding: calc(5 * var(--u)) calc(10 * var(--u));
   outline: none;
   min-width: 0;
+  text-overflow: ellipsis;
 }
 input:is([type="search"], [type="text"]):focus {
   border-color: var(--focus);
@@ -209,6 +211,37 @@ input:is([type="search"], [type="text"]):focus {
   padding: 0 calc(12 * var(--u));
   background: var(--bg-side);
   border-bottom: 1px solid var(--line);
+  container: topbar / inline-size;
+  /* A container can hold its children in a layer of its own; the suggestions still lie over the list. */
+  position: relative;
+  z-index: 18;
+}
+/* The words are cut before a button leaves the window. */
+.topbar .text-button {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+.topbar .text-button > .sign {
+  display: none;
+}
+@container topbar (max-width: 60em) {
+  .topbar .brand {
+    display: none;
+  }
+  /* An icon takes the place of words that have no room in many languages. */
+  .topbar .text-button:has(> .sign) {
+    flex: none;
+    height: calc(28 * var(--u));
+    padding: 0 calc(5 * var(--u));
+    font-size: calc(17 * var(--u));
+  }
+  .topbar .text-button > .sign {
+    display: grid;
+  }
+  .topbar .text-button > .words {
+    display: none;
+  }
 }
 .brand {
   display: flex;
@@ -226,7 +259,7 @@ input:is([type="search"], [type="text"]):focus {
   position: relative;
   /* It gives way first. A smaller factor takes a fraction of a pixel from the buttons beside it, which cuts their words. */
   flex: 0 100000 calc(460 * var(--u));
-  min-width: calc(120 * var(--u));
+  min-width: calc(64 * var(--u));
   margin-left: calc(6 * var(--u));
 }
 .search input {
@@ -405,6 +438,15 @@ input:is([type="search"], [type="text"]):focus {
 .playlist .title {
   flex: 1;
 }
+/* The names of the pages are ours and show in full. */
+.playlist.place {
+  height: auto;
+  min-height: calc(28 * var(--u));
+}
+.playlist.place .title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .playlist .count {
   color: var(--muted);
   font-size: calc(12 * var(--u));
@@ -452,6 +494,9 @@ input:is([type="search"], [type="text"]):focus {
   font-size: calc(12 * var(--u));
   color: var(--muted);
 }
+.list-head .meta.cut {
+  white-space: normal;
+}
 /* Gives way to the title first, and moves to a line of its own as a whole. */
 .list-tools {
   display: flex;
@@ -491,6 +536,16 @@ input:is([type="search"], [type="text"]):focus {
 .columns button {
   text-align: left;
   color: inherit;
+}
+/* The column of hearts between them has no name, so a long word for the year or the time reaches into it. */
+.columns .year {
+  width: max-content;
+  max-width: calc(84 * var(--u));
+}
+.columns .time {
+  justify-self: end;
+  width: max-content;
+  max-width: calc(94 * var(--u));
 }
 .columns button:hover {
   color: var(--text);
@@ -675,6 +730,17 @@ input:is([type="search"], [type="text"]):focus {
   .list-head .titles {
     flex: 1 1 calc(100% - calc(80 * var(--u)));
   }
+  .list-head h1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    /* Room for letters that reach out of the last line. */
+    margin-bottom: -0.2em;
+    padding-bottom: 0.2em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .list-tools {
     flex: 1 1 calc(140 * var(--u));
     min-width: 0;
@@ -733,10 +799,14 @@ input:is([type="search"], [type="text"]):focus {
   background: var(--bg-raised);
 }
 .empty {
+  max-width: 100%;
   margin: auto;
   padding: calc(24 * var(--u));
   color: var(--muted);
   text-align: center;
+}
+.empty .pill {
+  white-space: normal;
 }
 .empty h2 {
   color: var(--text);
@@ -967,6 +1037,19 @@ input:is([type="search"], [type="text"]):focus {
 .section-head .trail {
   flex: 1;
 }
+/* The buttons move to a line of their own when the word beside them has no room. */
+.section-head:not(.folded-head) {
+  flex-wrap: wrap;
+}
+.section-head:not(.folded-head) .trail {
+  flex: 1 1 0;
+  min-width: min-content;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.section-head:not(.folded-head) b {
+  overflow-wrap: normal;
+}
 .section-head b {
   color: var(--text);
   font-weight: 600;
@@ -1032,6 +1115,7 @@ input:is([type="search"], [type="text"]):focus {
 }
 .group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(6 * var(--u));
   min-height: calc(34 * var(--u));
@@ -1053,6 +1137,24 @@ input:is([type="search"], [type="text"]):focus {
   color: var(--ok);
   font-size: calc(12 * var(--u));
   white-space: nowrap;
+}
+.actions .pill,
+.group > .text-button,
+.place-row > .add-missing {
+  text-align: start;
+  white-space: normal;
+}
+/* What stands at the end of the row of a release moves below its name when both have no room. */
+.place-row:has(> .add-missing, > .all-here, > .new) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-block: calc(2 * var(--u));
+}
+.place-row:has(> .add-missing, > .all-here, > .new) > .main {
+  flex: 1 1 calc(110 * var(--u));
+}
+.place-row:has(> .add-missing, > .all-here) .side {
+  white-space: normal;
 }
 .place-row > .add-missing {
   padding: calc(3 * var(--u)) calc(9 * var(--u));
@@ -1189,7 +1291,6 @@ input:is([type="search"], [type="text"]):focus {
 .copy-groups .suggested {
   color: var(--ok);
   font-size: calc(12 * var(--u));
-  white-space: nowrap;
 }
 .copy-groups .release-facts {
   min-width: calc(78 * var(--u));
@@ -1467,20 +1568,11 @@ input:is([type="search"], [type="text"]):focus {
   .topbar {
     gap: calc(4 * var(--u));
   }
-  /* The words are cut before a button leaves the window. */
-  .topbar .text-button {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .topbar .icon {
     flex: none;
   }
 }
 @media (max-width: 860px) {
-  .brand {
-    display: none;
-  }
   .topbar .text-button {
     padding-inline: calc(5 * var(--u));
   }
@@ -1495,6 +1587,12 @@ input:is([type="search"], [type="text"]):focus {
   }
 }
 @media (max-width: 720px) {
+  .player {
+    gap: calc(8 * var(--u));
+  }
+  .player .volume {
+    width: calc(46 * var(--u));
+  }
   .player .cover,
   .player .time:not(.elapsed) {
     display: none;
@@ -1602,6 +1700,11 @@ kbd {
   gap: calc(8 * var(--u));
   min-height: calc(40 * var(--u));
   padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(4 * var(--u));
+}
+.block-head h2,
+.block-choice .main {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .block-head h2 {
   margin: 0;

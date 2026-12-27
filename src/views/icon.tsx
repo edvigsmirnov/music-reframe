@@ -97,6 +97,13 @@ const ICONS = {
   arrowUp: <path d="M12 19V5.5M6 11l6-6 6 6" />,
   arrowDown: <path d="M12 5v13.5M6 13l6 6 6-6" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  rightColumn: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.6" />
+      <path d="M14 4.5v15" />
+    </>
+  ),
+  leave: <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10M15.5 7.5 20 12l-4.5 4.5M20 12H9.5" />,
 };
 export type IconName = keyof typeof ICONS;
 

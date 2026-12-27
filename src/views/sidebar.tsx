@@ -57,7 +57,7 @@ function PlaceButton({ place, title, isOpen, children }: PlaceButtonProps) {
   return (
     <button
       type="button"
-      class={`playlist ${isOpen ? "open" : ""}`}
+      class={`playlist place ${isOpen ? "open" : ""}`}
       aria-current={isOpen}
       onClick={() => openList(place)}
     >

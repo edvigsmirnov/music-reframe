@@ -6,6 +6,7 @@ import { TEXT_SCALES } from "../state/settings.ts";
 import { texts } from "../texts/texts.ts";
 import { AccountButton } from "./account-button.tsx";
 import { IconButton } from "./common.tsx";
+import { Icon } from "./icon.tsx";
 import { Logo } from "./logo.tsx";
 import { SearchBox } from "./search-box.tsx";
 
@@ -54,14 +55,24 @@ export function TopBar() {
       <button
         type="button"
         class="text-button toggle-right"
+        title={texts.rightColumn}
+        aria-label={texts.rightColumn}
         onClick={() => {
           right.isShown.value = !right.isShown.value;
         }}
       >
-        {texts.rightColumn}
+        <Icon name="rightColumn" />
+        <span class="words">{texts.rightColumn}</span>
       </button>
-      <button type="button" class="text-button" title={texts.normalPageHint} onClick={() => showNormalPage()}>
-        {texts.normalPage}
+      <button
+        type="button"
+        class="text-button"
+        title={texts.normalPageHint}
+        aria-label={texts.normalPage}
+        onClick={() => showNormalPage()}
+      >
+        <Icon name="leave" />
+        <span class="words">{texts.normalPage}</span>
       </button>
       <IconButton
         icon="settings"

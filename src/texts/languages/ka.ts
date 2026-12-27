@@ -415,7 +415,7 @@ export const ka: Language = {
   yearProgress: "წლების წაკითხვა: {known}/{total} ალბომი",
   denseRows: "პატარა მწკრივები: დიდ მწკრივებზე გადართვა",
   largeRows: "დიდი მწკრივები: პატარა მწკრივებზე გადართვა",
-  columns: { title: "სათაური", artist: "შემსრულებელი", album: "ალბომი", year: "წელი", time: "ხანგრძლივობა" },
+  columns: { title: "სათაური", artist: "შემსრულებელი", album: "ალბომი", year: "წელი", time: "დრო" },
   sortBy: {
     title: "სათაურით დალაგება",
     artist: "შემსრულებლით დალაგება",

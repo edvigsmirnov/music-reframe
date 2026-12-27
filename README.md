@@ -89,6 +89,9 @@ to edit playlists, like songs and follow artists. Search, artists and albums wor
 
 Double-click a song to play the list from there. Press `?` for the keyboard shortcuts.
 
+The interface is in the language that YouTube Music shows; you change it in YouTube Music's own settings. Every language that
+YouTube Music offers has a translation, except Arabic, Hebrew, Persian and Urdu, where the interface is in English.
+
 When the interface cannot start, YouTube Music's own page shows with a message. To open that page every time, choose
 "Show the normal page" in the settings.
 

@@ -424,7 +424,7 @@ export const mn: Language = {
   yearProgress: "Он уншиж байна: {known}/{total} цомог",
   denseRows: "Жижиг мөрүүд: том мөр рүү сэлгэх",
   largeRows: "Том мөрүүд: жижиг мөр рүү сэлгэх",
-  columns: { title: "Гарчиг", artist: "Уран бүтээлч", album: "Цомог", year: "Он", time: "Үргэлжлэх хугацаа" },
+  columns: { title: "Гарчиг", artist: "Уран бүтээлч", album: "Цомог", year: "Он", time: "Хугацаа" },
   sortBy: {
     title: "Гарчгаар эрэмбэлэх",
     artist: "Уран бүтээлчээр эрэмбэлэх",
