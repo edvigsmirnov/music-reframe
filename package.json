@@ -10,7 +10,7 @@
     "types": "tsc",
     "lint": "biome check .",
     "fix": "biome check --write .",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --test --test-concurrency=4 \"test/**/*.test.ts\"",
     "check": "npm run types && npm run lint && npm test"
   },
   "dependencies": {
