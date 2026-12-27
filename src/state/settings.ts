@@ -30,7 +30,12 @@ type SettingValues = {
   /** Whether the releases of an artist show their songs. */
   areReleasesUnfolded: boolean;
   areNewestReleasesFirst: boolean;
-  /** The blocks of the recommendation page in the user's order; empty until its first reading. */
+  /**
+   * By the language of YouTube Music, whose rows have no other name than their title: the blocks of the recommendation
+   * page in the user's order.
+   */
+  recommendedBlocksIn: Record<string, BlockChoice[]>;
+  /** Blocks stored without a language. They stand in until `recommendedBlocksIn` has a list; nothing writes them. */
   recommendedBlocks: BlockChoice[];
   playlistOrder: PlaylistOrder;
   pinnedPlaylists: string[];
@@ -52,6 +57,7 @@ const DEFAULTS: SettingValues = {
   isQueueUnfolded: false,
   areReleasesUnfolded: false,
   areNewestReleasesFirst: true,
+  recommendedBlocksIn: {},
   recommendedBlocks: [],
   playlistOrder: "youtube",
   pinnedPlaylists: [LIKED_MUSIC],

@@ -34,7 +34,7 @@ import { orderPlaylists } from "../rules/playlist-order.ts";
 import { type Presence, presenceIn } from "../rules/same-song.ts";
 import { randomOrder, spreadOrder } from "../rules/shuffle.ts";
 import type { RecordStore } from "../storage/storage.ts";
-import { texts } from "../texts/texts.ts";
+import { pageLanguage, texts } from "../texts/texts.ts";
 import type { Account, AlbumInfo, Entry, Found, PlaylistInfo, Song } from "../youtube/types.ts";
 import { Dragging } from "./dragging.ts";
 import { DuplicatesView } from "./duplicates-view.ts";
@@ -153,7 +153,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
   const accountKey = await link.call("accountKey", null);
   /** Whose records are kept, also when nobody is signed in. */
   const storeKey = accountKey ?? SIGNED_OUT_KEY;
-  const youtube = new YouTubeMusic(link);
+  const youtube = new YouTubeMusic(link, pageLanguage);
   const playlists = new Playlists(youtube, store, storeKey);
   const albums = new Albums(youtube, store, storeKey);
 
@@ -216,7 +216,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
   const makeView = (place: Place) => {
     if (place.kind === "page") {
       if (place.id === "releases") return new ReleasesView(newReleases);
-      const view = new RecommendedView({ recommendations, settings });
+      const view = new RecommendedView({ recommendations, settings, language: youtube.language });
       view.open();
       return view;
     }

@@ -10,8 +10,9 @@ const DAY_MS = 86_400_000;
 function setUp() {
   const youtube = new PretendYouTube();
   const store = new MemoryStore();
-  const clock = { time: 0 };
-  const start = () => new Artists(new YouTubeMusic(youtube), store, "account", () => clock.time);
+  const clock = { time: 1_000 * DAY_MS };
+  const start = (language = "en") =>
+    new Artists(new YouTubeMusic(youtube, language), store, "account", () => clock.time);
   const { artists, albums } = youtube.music;
   const releasesOf = (id: string) => albums.filter(({ artist }) => artist.id === id);
   const made = artists.find(({ id }) => releasesOf(id).filter(({ type }) => type === "Album").length > 3);
@@ -50,13 +51,21 @@ for (const [age, isAsked] of [
     const { youtube, clock, start, id } = setUp();
     await start().open(id);
     const before = youtube.requests.length;
-    clock.time = age;
+    clock.time += age;
     const second = start();
     await second.open(id);
     assert.equal(youtube.requests.length > before, isAsked);
     assert.equal(second.artist(id).value.artist?.id, id);
   });
 }
+
+test("an artist stored in another language is read again", async () => {
+  const { youtube, start, id } = setUp();
+  await start("en").open(id);
+  const before = youtube.requests.length;
+  await start("ru-RU").open(id);
+  assert.ok(youtube.requests.slice(before).some(({ body }) => body.browseId === id));
+});
 
 test("a refused artist is asked for again when it is opened again", async () => {
   const { youtube, start, id } = setUp();

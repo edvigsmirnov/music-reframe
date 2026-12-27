@@ -37,8 +37,15 @@ const choice = (row: HomeRow, now: number, facts: Partial<BlockChoice> = {}): Bl
   ...facts,
 });
 
-function firstChoices([first, ...others]: HomeRow[], now: number): BlockChoice[] {
-  const fixed = (id: FixedBlock, isShown = true) => choice({ id, title: "" }, now, { isShown });
+function firstChoices(
+  [first, ...others]: HomeRow[],
+  now: number,
+  inOtherLanguage: readonly BlockChoice[],
+): BlockChoice[] {
+  const fixed = (id: FixedBlock, isUsuallyShown = true) => {
+    const isShown = inOtherLanguage.find((each) => each.id === id)?.isShown ?? isUsuallyShown;
+    return choice({ id, title: "" }, now, { isShown });
+  };
   return [
     ...(first ? [choice(first, now)] : []),
     fixed("releases"),
@@ -51,10 +58,16 @@ function firstChoices([first, ...others]: HomeRow[], now: number): BlockChoice[]
 /**
  * The choices once the home page has been read. A row not seen before stands behind the row it follows on the home page.
  * A shown row the home page has not had for two months is forgotten; a hidden one stays, so it never comes back shown.
+ * The first choices in a language take over from `inOtherLanguage` which fixed blocks show.
  */
-export function withHomeRows(choices: readonly BlockChoice[], rows: HomeRow[], now: number): BlockChoice[] {
+export function withHomeRows(
+  choices: readonly BlockChoice[],
+  rows: HomeRow[],
+  now: number,
+  inOtherLanguage: readonly BlockChoice[] = [],
+): BlockChoice[] {
   const distinct = [...new Map(rows.map((row) => [row.id, row])).values()];
-  if (!choices.length) return firstChoices(distinct, now);
+  if (!choices.length) return firstChoices(distinct, now, inOtherLanguage);
   const onPage = new Map(distinct.map((row) => [row.id, row]));
   const result = choices
     .filter(
@@ -69,6 +82,12 @@ export function withHomeRows(choices: readonly BlockChoice[], rows: HomeRow[], n
   }
   return result;
 }
+
+const lastSeenAt = (choices: readonly BlockChoice[]) => Math.max(...choices.map(({ seenAt }) => seenAt));
+
+/** The choices of the list whose rows were on the home page last; none without a list. */
+export const lastUsed = (lists: BlockChoice[][]): BlockChoice[] =>
+  lists.toSorted((a, b) => lastSeenAt(a) - lastSeenAt(b)).at(-1) ?? [];
 
 /** The user's decision about one block; a new one is new no longer. */
 export const withShown = (choices: readonly BlockChoice[], id: string, isShown: boolean): BlockChoice[] =>

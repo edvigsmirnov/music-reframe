@@ -10,7 +10,8 @@ function setUp() {
   const youtube = new PretendYouTube();
   const store = new MemoryStore();
   const clock = { time: 0 };
-  const start = () => new Albums(new YouTubeMusic(youtube), store, "account", () => clock.time);
+  const start = (language = "en") =>
+    new Albums(new YouTubeMusic(youtube, language), store, "account", () => clock.time);
   return { youtube, clock, start, ids: youtube.music.albums.slice(0, 10).map(({ id }) => id) };
 }
 
@@ -64,6 +65,31 @@ test("an album that is opened while it waits to be read is asked for once", asyn
   await opening;
   await youtube.settled();
   assert.equal(pages.filter((page) => page === last).length, 1);
+});
+
+test("an album stored in another language has the word for its kind in the new one once it is opened", async () => {
+  const { youtube, start, ids } = setUp();
+  const [id] = ids as [string];
+  await start("en").open(id);
+  const made = youtube.music.albums.find((album) => album.id === id);
+  assert.ok(made, "the album is there");
+  Object.assign(made, { type: "Альбом" });
+  const second = start("ru-RU");
+  await second.open(id);
+  assert.equal(second.album(id).value.album?.kind, "Альбом");
+});
+
+test("an album read again after a change of language is not asked for a third time", async () => {
+  const { youtube, start, ids } = setUp();
+  const [id] = ids as [string];
+  const timesAsked = () => youtube.requests.filter(({ body }) => body.browseId === id).length;
+  await start("en").open(id);
+  const second = start("ru-RU");
+  await second.open(id);
+  await second.open(id);
+  assert.equal(timesAsked(), 2);
+  await start("ru-RU").open(id);
+  assert.equal(timesAsked(), 2);
 });
 
 test("an album that is opened a second time is not asked for again", async () => {

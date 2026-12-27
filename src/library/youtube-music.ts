@@ -84,10 +84,13 @@ const RADIO_PARAMS = "wAEB";
 
 /** Asks YouTube Music for lists and reads the answers. */
 export class YouTubeMusic {
+  /** The language of the words in the answers, such as "de-DE". A stored copy of them holds only for this language. */
+  readonly language: string;
   #link: PageLink;
 
-  constructor(link: PageLink) {
+  constructor(link: PageLink, language = "en") {
     this.#link = link;
+    this.language = language;
   }
 
   async playlistList(): Promise<PlaylistInfo[]> {

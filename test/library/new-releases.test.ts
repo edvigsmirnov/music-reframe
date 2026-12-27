@@ -29,8 +29,8 @@ function setUp() {
   const store = new MemoryStore();
   const clock = { time: START };
   const now = () => clock.time;
-  const start = () => {
-    const music = new YouTubeMusic(youtube);
+  const start = (language = "en") => {
+    const music = new YouTubeMusic(youtube, language);
     const places = new LibraryPlaces(music, store, "account", now);
     const follows = new Follows(music, new Artists(music, store, "account", now), places);
     const parts = { youtube: music, albums: new Albums(music, store, "account", now), library: places, follows };
@@ -175,6 +175,45 @@ test("releases seen in one tab stay seen after another tab read its artists agai
   const later = start().newReleases;
   await later.read();
   assert.deepEqual([idsOf(later.releases.value), other.unseen.value, later.unseen.value], [[id], [], []]);
+});
+
+test("after a change of language the releases have its words for their kinds and stay seen", async () => {
+  const { youtube, publish, start } = setUp();
+  const id = publish(0, "2026-12-20");
+  const first = start("en").newReleases;
+  await first.read();
+  await first.markSeen();
+  const album = youtube.music.albums.find((each) => each.id === id);
+  assert.ok(album, "the release is there");
+  Object.assign(album, { type: "Альбом" });
+  const { newReleases } = start("ru-RU");
+  await newReleases.read();
+  assert.deepEqual(
+    newReleases.releases.value.map((release) => [release.album.id, release.album.kind, release.isSeen]),
+    [[id, "Альбом", true]],
+  );
+});
+
+test("a release whose album cannot be read after a change of language has no kind until the next day", async () => {
+  const { youtube, publish, clock, start } = setUp();
+  const id = publish(0, "2026-12-20");
+  await start("en").newReleases.read();
+  const album = youtube.music.albums.find((each) => each.id === id);
+  assert.ok(album, "the release is there");
+  Object.assign(album, { type: "Альбом" });
+  const { call } = youtube;
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    return pageAskedBy(send) === id ? ("{}" as typeof answer) : answer;
+  };
+  const { newReleases } = start("ru-RU");
+  await newReleases.read();
+  const kinds = () => newReleases.releases.value.map((release) => release.album.kind);
+  assert.deepEqual(kinds(), [null]);
+  youtube.call = call;
+  clock.time += DAY_MS;
+  await newReleases.read();
+  assert.deepEqual(kinds(), ["Альбом"]);
 });
 
 test("the releases of an artist no longer followed are gone at once", async () => {

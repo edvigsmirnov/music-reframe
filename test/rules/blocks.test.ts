@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type BlockChoice, homeRowOf, withHomeRows, withMoved, withShown } from "../../src/rules/blocks.ts";
+import { type BlockChoice, homeRowOf, lastUsed, withHomeRows, withMoved, withShown } from "../../src/rules/blocks.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const START = 1_000 * DAY_MS;
@@ -14,6 +14,12 @@ test("at the first reading no row is new, and only the charts are hidden", () =>
   assert.deepEqual(idsOf(choices), ["a", "releases", "b", "moods", "charts"]);
   assert.deepEqual(idsOf(choices.filter(({ isNew }) => isNew)), []);
   assert.deepEqual(idsOf(choices.filter(({ isShown }) => !isShown)), ["charts"]);
+});
+
+test("the list used last is the one whose rows were on the home page last, whatever their order", () => {
+  const older = first("a");
+  const newer = withHomeRows(first("b"), [row("b")], START + DAY_MS);
+  assert.deepEqual([lastUsed([older, newer]), lastUsed([newer, older]), lastUsed([])], [newer, newer, []]);
 });
 
 test("a row that joins the home page later is new and stands behind the row before it there", () => {

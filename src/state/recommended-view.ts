@@ -1,6 +1,6 @@
 import { computed, type ReadonlySignal, signal } from "@preact/signals";
 import type { Recommendations } from "../library/recommendations.ts";
-import { type BlockChoice, homeRowOf, withHomeRows, withMoved, withShown } from "../rules/blocks.ts";
+import { type BlockChoice, homeRowOf, lastUsed, withHomeRows, withMoved, withShown } from "../rules/blocks.ts";
 import type { Shelf } from "../youtube/shelves.ts";
 import type { Settings } from "./settings.ts";
 
@@ -9,7 +9,9 @@ export type Block = BlockChoice & { shelves: Shelf[] };
 
 type Parts = {
   recommendations: Pick<Recommendations, "part" | "open" | "read">;
-  settings: Pick<Settings, "recommendedBlocks">;
+  settings: Pick<Settings, "recommendedBlocksIn" | "recommendedBlocks">;
+  /** The language of the rows of the home page. */
+  language: string;
 };
 
 /** The opened page of recommendations with what the user set in it, kept for the way back. */
@@ -30,10 +32,10 @@ export class RecommendedView {
   constructor(parts: Parts, now: () => number = Date.now) {
     this.#parts = parts;
     this.#now = now;
-    const { recommendations, settings } = parts;
+    const { recommendations } = parts;
     this.blocks = computed(() => {
       const shelves = Map.groupBy(recommendations.part("home").value.content ?? [], (shelf) => homeRowOf(shelf).id);
-      return settings.recommendedBlocks.value.map((choice) => ({ ...choice, shelves: shelves.get(choice.id) ?? [] }));
+      return this.choices.map((choice) => ({ ...choice, shelves: shelves.get(choice.id) ?? [] }));
     });
     this.shown = computed(() => this.blocks.value.filter(({ isShown }) => isShown));
   }
@@ -65,17 +67,25 @@ export class RecommendedView {
     this.#change(() => choices);
   }
 
+  /** What the user chose for the rows of this language; empty until the home page was read in it. */
   get choices(): BlockChoice[] {
-    return this.#parts.settings.recommendedBlocks.value;
+    const { settings, language } = this.#parts;
+    const byLanguage = settings.recommendedBlocksIn.value;
+    const withoutLanguage = Object.keys(byLanguage).length ? [] : settings.recommendedBlocks.value;
+    return byLanguage[language] ?? withoutLanguage;
   }
 
   #takeHomeRows() {
-    const { content } = this.#parts.recommendations.part("home").value;
-    if (content) this.#change((choices) => withHomeRows(choices, content.map(homeRowOf), this.#now()));
+    const { recommendations, settings } = this.#parts;
+    const { content } = recommendations.part("home").value;
+    if (!content) return;
+    const inOtherLanguage = lastUsed(Object.values(settings.recommendedBlocksIn.value));
+    this.#change((choices) => withHomeRows(choices, content.map(homeRowOf), this.#now(), inOtherLanguage));
   }
 
   #change(change: (choices: BlockChoice[]) => BlockChoice[]) {
-    const { recommendedBlocks } = this.#parts.settings;
-    recommendedBlocks.value = change(recommendedBlocks.value);
+    const { settings, language } = this.#parts;
+    const { recommendedBlocksIn } = settings;
+    recommendedBlocksIn.value = { ...recommendedBlocksIn.value, [language]: change(this.choices) };
   }
 }

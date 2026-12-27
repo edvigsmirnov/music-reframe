@@ -25,9 +25,11 @@ export class Albums {
   #asked = new Set<string>();
   #reading = new Map<string, Promise<void>>();
   #failedAt = new Map<string, number>();
+  /** Albums whose stored copy names their kind in another language. */
+  #inOtherLanguage = new Set<string>();
   #running = 0;
   #youtube: YouTubeMusic;
-  #shelf: RecordShelf<Album>;
+  #shelf: RecordShelf<Album & { language?: string }>;
   #now: () => number;
 
   constructor(youtube: YouTubeMusic, store: RecordStore, accountKey: string, now: () => number = Date.now) {
@@ -43,12 +45,14 @@ export class Albums {
   /**
    * For an album the user opens: it does not wait for the others, nor for a minute after a failure. It is there
    * sooner when the playlist YouTube Music keeps for it is given. A known album shows at once, and is read again when
-   * songs of it are not available, since YouTube Music lists some albums before their release day.
+   * songs of it are not available, since YouTube Music lists some albums before their release day, or when the copy is
+   * in another language.
    */
   async open(id: string, playlistId: string | null = null): Promise<void> {
     await this.#load([id]);
     const { album } = this.#get(id).value;
-    if (!album?.songs.every(({ isAvailable }) => isAvailable)) await this.read(id, playlistId);
+    const isWhole = album?.songs.every(({ isAvailable }) => isAvailable);
+    if (!isWhole || this.#inOtherLanguage.has(id)) await this.read(id, playlistId);
   }
 
   /** Asks YouTube Music for an album again; the copy on screen stays until the answer is there. */
@@ -75,7 +79,8 @@ export class Albums {
     const unasked = ids.filter((id) => !this.#asked.has(id));
     for (const id of unasked) this.#asked.add(id);
     const stored = await this.#shelf.readMany(unasked);
-    for (const [id, album] of stored) {
+    for (const [id, { language, ...album }] of stored) {
+      if (language !== this.#youtube.language) this.#inOtherLanguage.add(id);
       this.#get(id).value = { album: { ...album, songs: album.songs.map(withoutLike) }, problem: null };
     }
   }
@@ -102,7 +107,8 @@ export class Albums {
     try {
       const album = await this.#youtube.album(id, playlistId);
       this.#get(id).value = { album, problem: null };
-      await this.#shelf.writeCopy(id, album);
+      this.#inOtherLanguage.delete(id);
+      await this.#shelf.writeCopy(id, { ...album, language: this.#youtube.language });
     } catch (error) {
       this.#failedAt.set(id, this.#now());
       this.#get(id).value = { ...this.#get(id).value, problem: reportProblem(error) };

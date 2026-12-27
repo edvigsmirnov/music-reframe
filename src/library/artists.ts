@@ -15,7 +15,7 @@ export type ArtistState = {
 };
 const NOTHING_YET: ArtistState = { artist: null, isComplete: false, problem: null };
 
-type StoredArtist = { artist: Artist; readAt: number };
+type StoredArtist = { artist: Artist; readAt: number; language?: string };
 type Known = {
   state: Signal<ArtistState>;
   readAt: number | null;
@@ -24,7 +24,7 @@ type Known = {
   isFollowedMeanwhile?: boolean | undefined;
 };
 
-/** Artists with all their releases: the stored copy at once, a fresh one after a day. */
+/** Artists with all their releases: the stored copy at once, a fresh one after a day or a change of language. */
 export class Artists {
   #known = new Map<string, Known>();
   #youtube: YouTubeMusic;
@@ -46,7 +46,7 @@ export class Artists {
     if (known.readAt === null) {
       const stored = await this.#shelf.read(id);
       if (stored && known.readAt === null) {
-        known.readAt = stored.readAt;
+        known.readAt = stored.language === this.#youtube.language ? stored.readAt : 0;
         const topSongs = stored.artist.topSongs.map(withoutLike);
         const videos = stored.artist.videos.map(withoutLike);
         known.state.value = { artist: { ...stored.artist, topSongs, videos }, isComplete: true, problem: null };
@@ -72,8 +72,11 @@ export class Artists {
     if (!artist) return;
     known.state.value = { ...known.state.value, artist: { ...artist, isFollowed } };
     // A copy counts as whole, so one without all releases is not stored.
-    if (isComplete && known.readAt !== null)
-      await this.#shelf.writeCopy(id, { artist: { ...artist, isFollowed }, readAt: known.readAt });
+    if (isComplete && known.readAt !== null) await this.#store(id, { ...artist, isFollowed }, known.readAt);
+  }
+
+  async #store(id: string, artist: Artist, readAt: number) {
+    await this.#shelf.writeCopy(id, { artist, readAt, language: this.#youtube.language });
   }
 
   async #read(id: string, known: Known) {
@@ -87,7 +90,7 @@ export class Artists {
       const artist = { ...page, isFollowed, releases };
       known.readAt = this.#now();
       known.state.value = { artist, isComplete: true, problem: null };
-      await this.#shelf.writeCopy(id, { artist, readAt: known.readAt });
+      await this.#store(id, artist, known.readAt);
     } catch (error) {
       known.state.value = { ...known.state.value, problem: reportProblem(error) };
     }

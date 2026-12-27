@@ -2,7 +2,7 @@ import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import { type Day, dayAt, daysBefore, yearBefore, yearOf } from "../rules/days.ts";
 import { RecordShelf, type RecordStore } from "../storage/storage.ts";
 import type { Album, AlbumInfo } from "../youtube/types.ts";
-import type { Albums } from "./albums.ts";
+import type { AlbumState, Albums } from "./albums.ts";
 import { readAllReleases } from "./artists.ts";
 import type { Follows } from "./follows.ts";
 import type { LibraryPlaces } from "./library-places.ts";
@@ -28,6 +28,8 @@ type StoredReleases = {
   readAt: Record<string, number>;
   /** The artists whose releases could all be read once. */
   knownArtistIds: string[];
+  /** The language of the kinds of the releases. */
+  language?: string;
 };
 
 export type ReadingProgress = { done: number; total: number };
@@ -120,7 +122,7 @@ export class NewReleases {
 
   async #read(isForAll: boolean) {
     this.#isReadingAll = isForAll;
-    this.#loading ??= this.#shelf.read("new-releases").then((stored) => {
+    this.#loading ??= this.#readStored().then((stored) => {
       if (stored) this.#stored.value = stored;
     });
     await this.#loading;
@@ -171,7 +173,7 @@ export class NewReleases {
         // A full list goes back to the first release, so one without a year counts only when the page shows it too.
         if (year === null ? !onPage.has(id) : year < firstYear) continue;
         const known = this.#stored.value.releases.find(({ album }) => album.id === id);
-        const release = known ?? (await this.#date(id, isFirstTime));
+        const release = known ? await this.#withKind(known) : await this.#date(id, isFirstTime);
         if (release) listed.set(id, release);
         else isWhole = false;
       }
@@ -196,10 +198,23 @@ export class NewReleases {
     );
   }
 
+  /** A release from a copy in another language has lost its kind; the page of the album names it. */
+  async #withKind(release: Release): Promise<Release> {
+    if (release.album.kind !== null) return release;
+    const { album } = await this.#openAlbum(release.album.id);
+    return { ...release, album: { ...release.album, kind: album?.kind ?? null } };
+  }
+
+  /** The copy left by a failed reading can be in another language, so it comes without its kind. */
+  async #openAlbum(id: string): Promise<AlbumState> {
+    await this.#albums.open(id);
+    const { album, problem } = this.#albums.album(id).value;
+    return { album: album && problem ? { ...album, kind: null } : album, problem };
+  }
+
   /** Null for an album that cannot be read; it is tried again a day later. */
   async #date(albumId: string, isFirstTime: boolean): Promise<Release | null> {
-    await this.#albums.open(albumId);
-    const { album, problem } = this.#albums.album(albumId).value;
+    const { album, problem } = await this.#openAlbum(albumId);
     if (!album) {
       if (problem === "unreachable") throw new Error(`no answer for the album ${albumId}`);
       return null;
@@ -235,22 +250,34 @@ export class NewReleases {
   async #keep(stored: StoredReleases) {
     this.#stored.value = stored;
     // Another tab can have stored what was seen or read there.
-    const other = await this.#shelf.read("new-releases");
+    const other = await this.#readStored();
     const { releases, ...rest } = other ? join(this.#stored.value, other) : this.#stored.value;
     const firstYear = yearOf(yearBefore(this.#today()));
     const recent = releases.filter(({ album, day }) => (album.year ?? yearOf(day)) >= firstYear);
     this.#stored.value = { releases: recent, ...rest };
-    await this.#shelf.writeCopy("new-releases", this.#stored.value);
+    await this.#shelf.writeCopy("new-releases", { ...this.#stored.value, language: this.#youtube.language });
+  }
+
+  /** From a copy in another language the kinds are left out, and every artist is due again. */
+  async #readStored(): Promise<StoredReleases | null> {
+    const stored = await this.#shelf.read("new-releases");
+    if (!stored || stored.language === this.#youtube.language) return stored;
+    const releases = stored.releases.map((release) => ({ ...release, album: { ...release.album, kind: null } }));
+    return { ...stored, releases, readAt: {} };
   }
 }
 
-/** Each release once, with the artists of both sides, and seen when one of them says so. */
+/**
+ * Each release once, with the artists of both sides, seen when one of them says so, and with its kind when one of them
+ * names it.
+ */
 function join(one: StoredReleases, other: StoredReleases): StoredReleases {
   const releases = new Map(one.releases.map((release) => [release.album.id, release]));
   for (const release of other.releases) {
     const known = releases.get(release.album.id) ?? release;
     const artistIds = [...new Set([...known.artistIds, ...release.artistIds])];
-    releases.set(release.album.id, { ...known, artistIds, isSeen: known.isSeen || release.isSeen });
+    const album = { ...known.album, kind: known.album.kind ?? release.album.kind };
+    releases.set(album.id, { ...known, album, artistIds, isSeen: known.isSeen || release.isSeen });
   }
   const readAt = { ...one.readAt };
   for (const [id, time] of Object.entries(other.readAt)) readAt[id] = Math.max(time, readAt[id] ?? 0);

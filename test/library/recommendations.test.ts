@@ -11,7 +11,8 @@ function setUp() {
   const youtube = new PretendYouTube();
   const store = new MemoryStore();
   const clock = { time: 1_000 * HOUR_MS };
-  const start = () => new Recommendations(new YouTubeMusic(youtube), store, "account", () => clock.time);
+  const start = (language = "en") =>
+    new Recommendations(new YouTubeMusic(youtube, language), store, "account", () => clock.time);
   const homeTitles = () => youtube.home.map(({ title }) => title);
   const homesRead = () => youtube.requests.filter(({ body }) => body.browseId === "FEmusic_home").length;
   return { youtube, clock, start, homeTitles, homesRead };
@@ -39,6 +40,15 @@ for (const [age, count] of [
     assert.equal(homesRead(), count);
   });
 }
+
+test("a home page stored in another language does not show, however fresh it is", async () => {
+  const { youtube, start } = setUp();
+  await start("en").open("home");
+  youtube.failNext("/browse", "refuse");
+  const second = start("ru-RU");
+  await second.open("home");
+  assert.deepEqual(second.part("home").value, { content: null, problem: "unreachable" });
+});
 
 test("the stored home page stays when a later reading gets no answer", async () => {
   const { youtube, clock, start, homeTitles } = setUp();

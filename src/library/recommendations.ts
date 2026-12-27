@@ -17,7 +17,7 @@ export type PartState<Content> = {
 };
 
 type Known<Content> = { state: Signal<PartState<Content>>; readAt: number | null; reading?: Promise<void> };
-type Stored = { content: Contents[RecommendationPart]; readAt: number };
+type Stored = { content: Contents[RecommendationPart]; readAt: number; language?: string };
 
 const unknown = <Content>(): Known<Content> => ({ state: signal({ content: null, problem: null }), readAt: null });
 
@@ -44,12 +44,12 @@ export class Recommendations {
     return this.#parts[part].state;
   }
 
-  /** Shows the stored copy, and reads the part again when that is old. */
+  /** Shows the stored copy, and reads the part again when that is old. A copy in another language counts as missing. */
   async open(part: RecommendationPart): Promise<void> {
     const known = this.#parts[part] as Known<Contents[RecommendationPart]>;
     if (known.readAt === null) {
       const stored = await this.#shelf.read(part);
-      if (stored && known.readAt === null) {
+      if (stored?.language === this.#youtube.language && known.readAt === null) {
         known.readAt = stored.readAt;
         known.state.value = { content: stored.content, problem: null };
       }
@@ -62,7 +62,7 @@ export class Recommendations {
     const known = this.#parts[part] as Known<Contents[RecommendationPart]>;
     await this.#fill(known, async () => {
       const content = await this.#ask(part);
-      await this.#shelf.writeCopy(part, { content, readAt: this.#now() });
+      await this.#shelf.writeCopy(part, { content, readAt: this.#now(), language: this.#youtube.language });
       return content;
     });
   }
