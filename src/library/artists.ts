@@ -106,9 +106,13 @@ export class Artists {
   }
 }
 
-/** All releases of an artist, each once: those on the page and those in the full lists it leads to. */
-export async function readAllReleases(youtube: YouTubeMusic, page: Artist): Promise<AlbumInfo[]> {
-  const lists = await Promise.all(page.moreReleases.map((list) => youtube.releases(list)));
+/** All releases of an artist: those on the page and those in the full lists it leads to. */
+async function readAllReleases(youtube: YouTubeMusic, page: Artist): Promise<AlbumInfo[]> {
+  return mergeReleases(await Promise.all(page.moreReleases.map((list) => youtube.releases(list))), page);
+}
+
+/** The releases of the full lists and of the page, each once. */
+export function mergeReleases(lists: AlbumInfo[][], page: Artist): AlbumInfo[] {
   const merged = new Map<string, AlbumInfo>();
   // The full lists come first, since they name the kind that the page leaves out.
   for (const release of [...lists.flat(), ...page.releases])

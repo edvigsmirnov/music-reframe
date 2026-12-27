@@ -137,6 +137,42 @@ for (const [what, start] of [
   });
 }
 
+test("releases on the page of the artist show while the full lists cannot be read, and the reason is told", async () => {
+  const { youtube, publish, clock, start } = setUp();
+  const id = publish(0, "2026-12-20");
+  makeUnreadable(youtube, (pageId) => pageId.startsWith("MPAD"));
+  const { newReleases } = start();
+  await newReleases.read();
+  assert.deepEqual([idsOf(newReleases.releases.value), newReleases.problem.value], [[id], "changed"]);
+  clock.time += DAY_MS;
+  await newReleases.read();
+  assert.deepEqual([idsOf(newReleases.releases.value), newReleases.problem.value], [[id], "changed"]);
+});
+
+test("a full list that cannot be read leaves the releases of the other list", async () => {
+  const { youtube, artist, start } = setUp();
+  const made = publishMany(youtube, artist);
+  for (const [index, album] of made.entries()) album.type = index < 5 ? "Album" : "Single";
+  const { call } = youtube;
+  const listsAsked: unknown[] = [];
+  youtube.call = async (name, send) => {
+    const answer = await call(name, send);
+    if (!pageAskedBy(send)?.startsWith("MPAD")) return answer;
+    const { params } = (send as { body: { params?: unknown } }).body;
+    listsAsked.push(params);
+    return params === "albums" ? answer : ("{}" as typeof answer);
+  };
+  const { newReleases } = start();
+  await newReleases.read();
+  assert.equal(listsAsked.length, 2);
+  const albumIds = made.slice(0, 5).map(({ id }) => id);
+  const found = new Set(idsOf(newReleases.releases.value));
+  assert.deepEqual(
+    albumIds.filter((id) => found.has(id)),
+    albumIds,
+  );
+});
+
 test("releases that the page leaves out have the words of the new language the day after a failed reading", async () => {
   const { youtube, artist, clock, start } = setUp();
   const made = publishMany(youtube, artist);

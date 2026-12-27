@@ -1,9 +1,9 @@
 import { batch, computed, type ReadonlySignal, signal } from "@preact/signals";
 import { type Day, dayAt, daysBefore, yearBefore, yearOf } from "../rules/days.ts";
 import { RecordShelf, type RecordStore } from "../storage/storage.ts";
-import type { Album, AlbumInfo } from "../youtube/types.ts";
+import type { Album, AlbumInfo, Artist } from "../youtube/types.ts";
 import type { AlbumState, Albums } from "./albums.ts";
-import { readAllReleases } from "./artists.ts";
+import { mergeReleases } from "./artists.ts";
 import type { Follows } from "./follows.ts";
 import type { LibraryPlaces } from "./library-places.ts";
 import { type Problem, problemOf, type YouTubeMusic } from "./youtube-music.ts";
@@ -167,9 +167,9 @@ export class NewReleases {
       const { completeAt, knownArtistIds } = this.#stored.value;
       const isFirstTime = !knownArtistIds.includes(artistId);
       const needsAll = this.#now() - (completeAt?.[artistId] ?? 0) >= PAGE_ENOUGH_MS;
-      const releases = needsAll ? await readAllReleases(this.#youtube, page) : page.releases;
+      const { releases, problem } = needsAll ? await this.#readLists(page) : { releases: page.releases, problem: null };
       const onPage = new Set(page.releases.map(({ id }) => id));
-      let isWhole = true;
+      let isWhole = problem === null;
       const listed = new Map<string, Release>();
       for (const { id, year } of releases) {
         // A full list goes back to the first release, so one without a year counts only when the page shows it too.
@@ -180,13 +180,24 @@ export class NewReleases {
         else isWhole = false;
       }
       await this.#add(artistId, listed, isWhole);
-      return null;
+      return problem;
     } catch (error) {
       console.error(`Music ReFrame could not read the releases of the artist ${artistId}:`, error);
       const problem = problemOf(error);
       if (problem !== "unreachable") await this.#add(artistId, new Map(), false);
       return problem;
     }
+  }
+
+  /** The releases on the page and in its full lists. A list that cannot be read leaves those of the others. */
+  async #readLists(page: Artist): Promise<{ releases: AlbumInfo[]; problem: Problem | null }> {
+    const answers = await Promise.allSettled(page.moreReleases.map((list) => this.#youtube.releases(list)));
+    const errors = answers.flatMap((answer) => (answer.status === "rejected" ? [answer.reason] : []));
+    const lost = errors.find((error) => problemOf(error) === "unreachable");
+    if (lost) throw lost;
+    for (const error of errors) console.error(`Music ReFrame could not read a list of releases of ${page.id}:`, error);
+    const lists = answers.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : []));
+    return { releases: mergeReleases(lists, page), problem: errors.length ? problemOf(errors[0]) : null };
   }
 
   /** Joined with what is stored by now, since two artists are read at a time and can share a release. */
