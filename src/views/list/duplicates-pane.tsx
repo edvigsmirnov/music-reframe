@@ -46,7 +46,7 @@ function DuplicatesHead({ view }: { view: DuplicatesView }) {
           type="button"
           class="pill main"
           title={texts.removeTickedHint}
-          onClick={() => editing.removeCopies(view.tickedRows.value)}
+          onClick={async () => editing.removeCopies(await view.confirmTicked())}
         >
           {texts.removeTicked(count)}
         </button>

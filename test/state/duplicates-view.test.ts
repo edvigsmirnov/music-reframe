@@ -5,6 +5,7 @@ import { Playlists } from "../../src/library/playlists.ts";
 import { YouTubeMusic } from "../../src/library/youtube-music.ts";
 import { ACROSS_ALL, INSIDE_EACH } from "../../src/rules/places.ts";
 import { DuplicatesView } from "../../src/state/duplicates-view.ts";
+import type { OwnRows } from "../../src/state/edit-actions.ts";
 import { MemoryStore } from "../memory-store.ts";
 import type { DemoSong } from "../pretend/music.ts";
 import { PretendYouTube } from "../pretend/pretend-youtube.ts";
@@ -130,6 +131,88 @@ test("nothing is ticked before the playlist is read once more, nor when that fai
   await view.open();
   assert.equal(playlists.playlist("A").value.problem, "unreachable");
   assert.deepEqual([ticked(), view.checking.value], [[], { done: 0, total: 1 }]);
+});
+
+/** Puts another song in the place of a row, so that the number of songs stays the same. */
+function replaceRow({ music }: PretendYouTube, playlistId: string, rowId: string) {
+  const entries = music.playlists.find(({ id }) => id === playlistId)?.entries ?? [];
+  const index = entries.findIndex(({ id }) => id === rowId);
+  const song = music.songs.find(({ title }) => !["Creep", "Lucky"].includes(title));
+  assert.ok(index >= 0 && song, "the row and another song are there");
+  entries.splice(index, 1, { id: `${rowId}-new`, song });
+}
+
+const idsOf = (rows: OwnRows[]) => rows.flatMap(({ entries }) => entries.map(({ entryId }) => entryId));
+
+test("ticked rows may go while a copy without a tick is there", async () => {
+  const { view, compare } = await setUp("A");
+  await compare();
+  assert.deepEqual(idsOf(await view.confirmTicked()), ["A-1", "A-4"]);
+});
+
+test("the ticked copy of a song stays when its other copy is gone since the opening", async () => {
+  const { view, youtube, compare } = await setUp("A");
+  await compare();
+  replaceRow(youtube, "A", "A-2");
+  assert.deepEqual(idsOf(await view.confirmTicked()), ["A-1"]);
+});
+
+test("across playlists, a ticked copy stays when the copy in the other playlist is gone", async () => {
+  const { view, youtube, compare } = await setUp(ACROSS_ALL);
+  await compare();
+  const group = view.groups.value.find(({ copies }) => copies.value.length === 3);
+  assert.ok(group, "a song has three copies");
+  for (const copy of group.copies.value.filter(({ playlistId }) => playlistId === "A")) group.toggle(copy);
+  const current = view.groups.value.find(({ key }) => key === group.key);
+  assert.equal(current?.ticked.value.size, 2);
+  replaceRow(youtube, "B", "B-1");
+  assert.deepEqual(await view.confirmTicked(), []);
+});
+
+test("all copies of a song go when the user ticked each of them", async () => {
+  const { view, compare } = await setUp("A");
+  await compare();
+  const lucky = view.groups.value.find(({ copies }) => copies.value.some(({ entry }) => entry.entryId === "A-2"));
+  const suggested = lucky?.copies.value[0];
+  assert.ok(lucky && suggested, "the song has a copy suggested to keep");
+  lucky.toggle(suggested);
+  assert.deepEqual(new Set(idsOf(await view.confirmTicked())), new Set(["A-1", "A-2", "A-4"]));
+});
+
+test("no row has a tick until all playlists of a removal are read", async () => {
+  const { view, playlists, youtube, compare, ticked } = await setUp(INSIDE_EACH);
+  const [listB] = youtube.music.playlists.filter(({ id }) => id === "B");
+  const [entry] = listB?.entries ?? [];
+  assert.ok(listB && entry, "there is the playlist with a song");
+  listB.entries.push({ ...entry, id: "B-2" });
+  await playlists.read("B");
+  await view.checkCopies();
+  await compare();
+  assert.deepEqual(ticked(), ["A-1", "A-4", "B-2"]);
+  const { call } = youtube;
+  const askedForB = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  youtube.call = async (name, sent) => {
+    if ((sent as { body: { browseId?: unknown } }).body.browseId === "VLB") {
+      askedForB.resolve();
+      await answer.promise;
+    }
+    return call(name, sent);
+  };
+  const confirming = view.confirmTicked();
+  await askedForB.promise;
+  assert.deepEqual([ticked(), await view.confirmTicked(), view.isChecking.value], [[], [], true]);
+  answer.resolve();
+  assert.deepEqual(idsOf(await confirming), ["A-1", "A-4", "B-2"]);
+  assert.deepEqual(ticked(), ["A-1", "A-4", "B-2"]);
+});
+
+test("no row may go when its playlist cannot be read before the removal", async () => {
+  const { view, youtube, compare, ticked } = await setUp("A");
+  await compare();
+  youtube.call = lostConnection;
+  assert.deepEqual(await view.confirmTicked(), []);
+  assert.deepEqual([ticked(), view.checking.value, view.isChecking.value], [[], { done: 0, total: 1 }, false]);
 });
 
 test("reading again while the page opens reads the playlists after it, also those with a fresh copy", async () => {

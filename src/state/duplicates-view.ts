@@ -8,7 +8,10 @@ import type { Song } from "../youtube/types.ts";
 import type { OwnRows } from "./edit-actions.ts";
 
 type Parts = {
-  playlists: Pick<Playlists, "list" | "playlist" | "open" | "read" | "refreshList" | "readList" | "readMissing">;
+  playlists: Pick<
+    Playlists,
+    "list" | "playlist" | "open" | "read" | "readNow" | "refreshList" | "readList" | "readMissing"
+  >;
   albums: Pick<Albums, "album" | "need">;
 };
 
@@ -19,6 +22,8 @@ type GroupParts = {
   isTickedAtFirst: boolean;
   /** The playlists whose rows are known to be there still. */
   checkedIds: ReadonlySignal<ReadonlySet<string>>;
+  /** True while the ticked rows are checked before a removal, so no tick may change. */
+  isConfirming: ReadonlySignal<boolean>;
 };
 
 const albumIdOf = ({ entry: { song } }: Copy) => song.album?.id ?? null;
@@ -30,13 +35,13 @@ export class DuplicateGroup {
   readonly copies: ReadonlySignal<Copy[]>;
   /** False while the releases of different versions are still read, so none can be suggested. */
   readonly isCompared: ReadonlySignal<boolean>;
-  /** False until the versions are compared and the playlists of the copies are read once more. */
+  /** False until the versions are compared and the playlists of the copies are read once more, and during a removal check. */
   readonly canTick: ReadonlySignal<boolean>;
   /** The rows to remove. */
   readonly ticked: ReadonlySignal<ReadonlySet<Copy>>;
   #choice: Signal<ReadonlySet<string> | null>;
 
-  constructor({ key, copies }: CopyGroup, { albums, choice, isTickedAtFirst, checkedIds }: GroupParts) {
+  constructor({ key, copies }: CopyGroup, { albums, choice, isTickedAtFirst, checkedIds, isConfirming }: GroupParts) {
     this.key = key;
     this.#choice = choice;
     const albumOf = (id: string) => albums.album(id).value;
@@ -52,7 +57,10 @@ export class DuplicateGroup {
     const songsOnRelease = ({ album }: Song) => (album?.id ? (albumOf(album.id).album?.songs.length ?? 0) : 0);
     this.copies = computed(() => (this.isCompared.value ? suggestedFirst(copies, songsOnRelease) : copies));
     this.canTick = computed(
-      () => this.isCompared.value && copies.every(({ playlistId }) => checkedIds.value.has(playlistId)),
+      () =>
+        !isConfirming.value &&
+        this.isCompared.value &&
+        copies.every(({ playlistId }) => checkedIds.value.has(playlistId)),
     );
     this.ticked = computed(() => {
       if (!this.canTick.value) return new Set<Copy>();
@@ -70,6 +78,12 @@ export class DuplicateGroup {
 }
 
 export const rowKeyOf = ({ playlistId, entry }: Copy) => `${playlistId} ${entry.entryId}`;
+
+const byPlaylist = (copies: Copy[]): OwnRows[] =>
+  [...Map.groupBy(copies, ({ playlistId }) => playlistId)].map(([playlistId, rows]) => ({
+    playlistId,
+    entries: rows.map(({ entry }) => entry),
+  }));
 
 /** The opened duplicates with what the user ticked in them, kept for the way back. */
 export class DuplicatesView {
@@ -90,6 +104,8 @@ export class DuplicatesView {
   /** True until the reading that begins with the opening has ended. */
   #isReading = signal(true);
   #isChecking = signal(false);
+  /** True while the playlists of the ticked rows are read before a removal. */
+  #isConfirming = signal(false);
   #readOne: (id: string) => Promise<void>;
   #running: Promise<void> | undefined;
   #readingAgain: Promise<void> | undefined;
@@ -104,7 +120,7 @@ export class DuplicatesView {
     const { playlists, albums } = parts;
     this.place = place;
     this.#parts = parts;
-    this.isChecking = computed(() => this.#isReading.value || this.#isChecking.value);
+    this.isChecking = computed(() => this.#isReading.value || this.#isChecking.value || this.#isConfirming.value);
     this.#readOne = (id) => playlists.open(id);
     this.playlistId = place.id === INSIDE_EACH || place.id === ACROSS_ALL ? null : place.id;
     const states = computed((): PlaylistState[] => {
@@ -131,17 +147,17 @@ export class DuplicatesView {
         isAcross,
       );
       // The same song in two playlists is often wanted, so across playlists nothing is ticked at first.
-      const shared = { albums, isTickedAtFirst: !isAcross, checkedIds: this.#checkedIds };
+      const shared = {
+        albums,
+        isTickedAtFirst: !isAcross,
+        checkedIds: this.#checkedIds,
+        isConfirming: this.#isConfirming,
+      };
       return found.map((group) => new DuplicateGroup(group, { ...shared, choice: this.#choiceOf(group.key) }));
     });
     const ticked = computed(() => this.groups.value.flatMap((group) => [...group.ticked.value]));
     this.tickedCount = computed(() => ticked.value.length);
-    this.tickedRows = computed(() =>
-      [...Map.groupBy(ticked.value, ({ playlistId }) => playlistId)].map(([playlistId, copies]) => ({
-        playlistId,
-        entries: copies.map(({ entry }) => entry),
-      })),
-    );
+    this.tickedRows = computed(() => byPlaylist(ticked.value));
   }
 
   #choiceOf(key: string) {
@@ -212,6 +228,43 @@ export class DuplicatesView {
     await this.#readOne(id);
     const { problem } = this.#parts.playlists.playlist(id).value;
     if (!problem) this.#checkedIds.value = new Set([...this.#checkedIds.value, id]);
+  }
+
+  /**
+   * The ticked rows that may go. Their playlists are read in full first, since another device can have changed them: when
+   * every copy that was to stay is gone, the others of that song stay. No row has a tick meanwhile, so a second call gives
+   * none.
+   */
+  async confirmTicked(): Promise<OwnRows[]> {
+    const songs = this.groups.value
+      .map(({ copies, ticked }) => ({
+        ticked: [...ticked.value],
+        kept: copies.value.filter((copy) => !ticked.value.has(copy)),
+      }))
+      .filter(({ ticked }) => ticked.length);
+    if (!songs.length) return [];
+    const isThere = await this.#readInFull(songs.flatMap(({ ticked, kept }) => [...ticked, ...kept]));
+    return byPlaylist(
+      songs.flatMap(({ ticked, kept }) => (!kept.length || kept.some(isThere) ? ticked.filter(isThere) : [])),
+    );
+  }
+
+  /** Reads the playlists of the copies and tells which copies are there; those of an unread playlist are not. */
+  async #readInFull(copies: Copy[]): Promise<(copy: Copy) => boolean> {
+    const videoIds = new Map<string, string>();
+    const ids = new Set(copies.map(({ playlistId }) => playlistId));
+    this.#isConfirming.value = true;
+    this.#checkedIds.value = new Set([...this.#checkedIds.value].filter((id) => !ids.has(id)));
+    for (const playlistId of ids) {
+      // The state of the playlist tells why it could not be read.
+      const playlist = await this.#parts.playlists.readNow(playlistId).catch(() => null);
+      if (!playlist) continue;
+      for (const [index, entry] of playlist.entries.entries())
+        videoIds.set(rowKeyOf({ playlistId, entry, number: index + 1 }), entry.song.videoId);
+      this.#checkedIds.value = new Set([...this.#checkedIds.value, playlistId]);
+    }
+    this.#isConfirming.value = false;
+    return (copy) => videoIds.get(rowKeyOf(copy)) === copy.entry.song.videoId;
   }
 
   #idsWithCopies(): string[] {

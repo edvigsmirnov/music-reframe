@@ -465,6 +465,7 @@ export async function createApp(surroundings: Surroundings): Promise<App> {
       libraryPlaces.read("followed");
       const view = lists.view.value;
       if (view instanceof LibraryView) view.read();
+      else if (view instanceof DuplicatesView) view.readAgain();
       else if (view?.place.kind === "library") playlists.read(browseIdOf(view.place));
       else if (view?.place.kind === "playlist") playlists.read(view.place.id);
       const detail = right.current.value?.detail;

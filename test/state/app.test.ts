@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { type App, createApp } from "../../src/state/app.ts";
+import { DuplicatesView } from "../../src/state/duplicates-view.ts";
 import { LibraryView } from "../../src/state/library-view.ts";
 import type { BrowserHistory } from "../../src/state/open-lists.ts";
 import { openSettings } from "../../src/state/settings.ts";
@@ -254,6 +255,25 @@ test("a song that took the place of another on the normal page shows in both ope
   await youtube.settled();
   const lastIn = (id: string) => app.playlists.playlist(id).value.playlist?.entries.at(-1)?.song.videoId;
   assert.deepEqual([lastIn("PLmine"), lastIn("PLdemo0")], [added.id, added.id]);
+});
+
+test("a copy replaced on the normal page leaves the open duplicates after the way back", async (t) => {
+  const { youtube, app } = await withOwnPlaylist(t);
+  const { songs, playlists } = youtube.music;
+  const mine = playlists.find(({ id }) => id === "PLmine");
+  const [first, , other] = songs;
+  assert.ok(mine && first && other, "there are the playlist and three songs");
+  mine.entries.push({ id: "second-copy", song: first });
+  await app.playlists.read("PLmine");
+  app.openList({ kind: "duplicates", id: "PLmine" });
+  await youtube.settled();
+  const view = app.lists.view.value;
+  assert.ok(view instanceof DuplicatesView, "the duplicates are open");
+  assert.equal(view.groups.value.length, 1);
+  mine.entries.splice(0, 1, { id: "replaced", song: other });
+  await app.followAddress();
+  await youtube.settled();
+  assert.deepEqual(view.groups.value, []);
 });
 
 test("an album saved on the normal page shows in the open albums of the library after the way back", async () => {
