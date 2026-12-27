@@ -27,6 +27,13 @@ test("the next part of the library's songs goes on counting", () => {
   assert.equal(next, "id422");
 });
 
+test("a next part of the library's songs without its rows is reported, not read as the end", () => {
+  assert.throws(
+    () => readMoreSongs(without(recordedAnswer("signed-in-librarySongsNext"), "contents"), 25),
+    UnreadableAnswer,
+  );
+});
+
 test("the history gives the songs of all its days in one list", () => {
   const { items, next } = readLibrarySongs(recordedAnswer("signed-in-history")).songs;
   assert.deepEqual([items.length, items[0]?.song.title, items[4]?.song.title], [12, "text532", "text565"]);

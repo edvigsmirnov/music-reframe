@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { playlistTable } from "../../src/rules/playlist-table.ts";
-import { readEntry } from "../../src/youtube/song.ts";
+import { isDeletedVideo, readEntry } from "../../src/youtube/song.ts";
 import type { Song } from "../../src/youtube/types.ts";
 import { entry, named } from "../made-songs.ts";
 import { column, runs } from "../pretend/answers.ts";
@@ -11,7 +11,7 @@ const ADDRESS = "https://music.youtube.com/watch?v=v1";
 
 /** The row of a playlist's only song, as the file holds it. */
 function rowOf(title: string, facts: Partial<Song>): string {
-  const [, row = "no row"] = playlistTable([{ title, entries: [entry("v1", facts)] }]).split("\r\n");
+  const [, row = "no row"] = playlistTable([{ title, entries: [entry("v1", facts)] }], isDeletedVideo).split("\r\n");
   return row;
 }
 
@@ -22,13 +22,13 @@ test("each song of each playlist has a row under the heads, in its order", () =>
   ];
   const address = "https://music.youtube.com/watch?v=";
   assert.equal(
-    playlistTable(playlists),
+    playlistTable(playlists, isDeletedVideo),
     `\uFEFF${HEADS}\r\nRain,a,,,,${address}a\r\nRain,b,,,,${address}b\r\nSun,a,,,,${address}a\r\n`,
   );
 });
 
 test("an empty playlist adds no row", () => {
-  assert.equal(playlistTable([{ title: "Rain", entries: [] }]), `\uFEFF${HEADS}\r\n`);
+  assert.equal(playlistTable([{ title: "Rain", entries: [] }], isDeletedVideo), `\uFEFF${HEADS}\r\n`);
 });
 
 test("a row tells the artists, the album and the length", () => {
@@ -39,7 +39,7 @@ test("a row tells the artists, the album and the length", () => {
 test("a deleted video has no address", () => {
   const row = { flexColumns: [column(runs({ text: "[Deleted video]" }))] };
   const deleted = readEntry({ musicResponsiveListItemRenderer: row }, 0);
-  const [, line] = playlistTable([{ title: "Rain", entries: [deleted] }]).split("\r\n");
+  const [, line] = playlistTable([{ title: "Rain", entries: [deleted] }], isDeletedVideo).split("\r\n");
   assert.equal(line, "Rain,[Deleted video],,,,");
 });
 
@@ -56,7 +56,7 @@ for (const [name, title, cell] of [
   ["= later", "E=mc2", "E=mc2"],
 ] as const) {
   test(`a title with ${name} is written as ${JSON.stringify(cell)}`, () => {
-    const table = playlistTable([{ title: "Rain", entries: [entry("v1", { title })] }]);
+    const table = playlistTable([{ title: "Rain", entries: [entry("v1", { title })] }], isDeletedVideo);
     assert.equal(table.split("\r\n")[1], `Rain,${cell},,,,${ADDRESS}`);
   });
 }

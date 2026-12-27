@@ -29,6 +29,14 @@ for (const written of ["1997", "1997年", "1997.", "1997. g.", "1997 г."]) {
   });
 }
 
+test("an album whose head gives only the year has no kind", () => {
+  const plain = structuredClone(answer);
+  const head = findPart(plain, "musicResponsiveHeaderRenderer") as Record<string, unknown>;
+  head.subtitle = { runs: [{ text: "1997" }] };
+  const { kind, year } = readAlbum(plain, "MPREone");
+  assert.deepEqual([kind, year], [null, 1997]);
+});
+
 test("a song that names its own artist keeps it, as on a compilation", () => {
   const compilation = structuredClone(answer);
   const guest = { text: "Guest", navigationEndpoint: { browseEndpoint: { browseId: "UCguest" } } };

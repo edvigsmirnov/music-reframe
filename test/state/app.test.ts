@@ -241,6 +241,51 @@ test("songs added and a playlist made on the normal page show after the way back
   assert.ok(app.playlists.list.value?.some(({ id }) => id === "PLmade"));
 });
 
+test("a song that took the place of another on the normal page shows in both open playlists after the way back", async (t) => {
+  const { youtube, app } = await withOwnPlaylist(t);
+  const { songs, playlists } = youtube.music;
+  const open = playlists.filter(({ id }) => id === "PLmine" || id === "PLdemo0");
+  const added = songs.find((song) => !open.some(({ entries }) => entries.some((each) => each.song === song)));
+  assert.ok(open.length === 2 && added, "there are two playlists and a song outside them");
+  app.openDetail({ kind: "playlist", id: "PLdemo0" });
+  await youtube.settled();
+  for (const playlist of open) playlist.entries.splice(-1, 1, { id: `added-${playlist.id}`, song: added });
+  await app.followAddress();
+  await youtube.settled();
+  const lastIn = (id: string) => app.playlists.playlist(id).value.playlist?.entries.at(-1)?.song.videoId;
+  assert.deepEqual([lastIn("PLmine"), lastIn("PLdemo0")], [added.id, added.id]);
+});
+
+test("an album saved on the normal page shows in the open albums of the library after the way back", async () => {
+  const { youtube, start } = await setUp();
+  const { albums, library } = youtube.music;
+  const saved = albums.find((album) => !library.albums.includes(album));
+  assert.ok(saved, "there is an album outside the library");
+  const app = await start();
+  app.openList({ kind: "library", id: "albums" });
+  await youtube.settled();
+  library.albums.unshift(saved);
+  await app.followAddress();
+  await youtube.settled();
+  const view = app.lists.view.value;
+  assert.ok(view instanceof LibraryView, "the albums of the library are open");
+  assert.ok(view.content.value.places?.some((each) => each.kind === "album" && each.album.id === saved.id));
+});
+
+test("a song heard on the normal page shows in the open listening history after the way back", async () => {
+  const { youtube, start } = await setUp();
+  const { songs, library } = youtube.music;
+  const heard = songs.find((song) => !library.history.includes(song));
+  assert.ok(heard, "there is a song outside the history");
+  const app = await start();
+  app.openList({ kind: "library", id: "history" });
+  await youtube.settled();
+  library.history.unshift(heard);
+  await app.followAddress();
+  await youtube.settled();
+  assert.equal(app.lists.songView.value?.content.value.playlist?.entries[0]?.song.videoId, heard.id);
+});
+
 test("the queue names the listening history when it plays from there", async () => {
   const { youtube, start } = await setUp();
   const app = await start();

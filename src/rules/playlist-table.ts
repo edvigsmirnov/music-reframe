@@ -1,5 +1,4 @@
-import { isDeletedVideo } from "../youtube/song.ts";
-import type { Entry } from "../youtube/types.ts";
+import type { Entry, Song } from "../youtube/types.ts";
 import { clock } from "./clock.ts";
 
 /** Tells a spreadsheet that the letters are UTF-8; without it Excel garbles other alphabets. */
@@ -11,8 +10,8 @@ const HEADS = ["Playlist", "Title", "Artists", "Album", "Length", "Address"];
 
 type Titled = { title: string; entries: Entry[] };
 
-/** Songs of playlists as a table in CSV (RFC 4180), a row for each. */
-export function playlistTable(playlists: Titled[]): string {
+/** Songs of playlists as a table in CSV (RFC 4180), a row for each. A deleted video gets no address. */
+export function playlistTable(playlists: Titled[], isDeleted: (song: Song) => boolean): string {
   const rows = playlists.flatMap(({ title, entries }) =>
     entries.map(({ song }) => [
       title,
@@ -20,7 +19,7 @@ export function playlistTable(playlists: Titled[]): string {
       song.artists.map(({ name }) => name).join(", "),
       song.album?.name ?? "",
       song.seconds === null ? "" : clock(song.seconds),
-      isDeletedVideo(song) ? "" : `https://music.youtube.com/watch?v=${song.videoId}`,
+      isDeleted(song) ? "" : `https://music.youtube.com/watch?v=${song.videoId}`,
     ]),
   );
   return UTF8_MARK + [HEADS, ...rows].map((cells) => `${cells.map(cellOf).join(",")}\r\n`).join("");

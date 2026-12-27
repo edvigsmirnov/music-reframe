@@ -90,6 +90,24 @@ test("a block without a row of the home page stays hidden in a language read for
   assert.deepEqual(shownIds(russian), ["row: Быстрый выбор", "releases", "charts"]);
 });
 
+test("a language read for the first time follows the language used last in its fixed blocks", async () => {
+  const settings = emptySettings();
+  const usedLast = 2;
+  for (const [language, seenAt] of [
+    ["en", 1],
+    ["de", usedLast],
+  ] as const) {
+    const isShown = seenAt !== usedLast;
+    settings.recommendedBlocksIn.value = {
+      ...settings.recommendedBlocksIn.value,
+      [language]: [{ id: "moods", title: "", isShown, isNew: false, seenAt }],
+    };
+  }
+  const russian = setUpIn("ru-RU", settings, shelf("Быстрый выбор")).view;
+  await russian.open();
+  assert.deepEqual(shownIds(russian), ["row: Быстрый выбор", "releases"]);
+});
+
 test("choices stored without a language hold for the first language that is read, and for no other", async () => {
   const settings = emptySettings();
   settings.recommendedBlocks.value = [
