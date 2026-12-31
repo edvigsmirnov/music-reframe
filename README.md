@@ -55,30 +55,20 @@ The music in the pictures is made up.
 
 ## Install
 
-The extension is in no extension store. It needs Chrome 120, Edge 120, Opera 106 or Firefox 153, or a later version, and
-Node.js 26 to build it.
+### Firefox
 
-In this folder, run `npm install` and then `npm run build`. The extension is then in the folder `dist` for Chrome, Edge and
-Opera, and in `dist-firefox` for Firefox.
+Install [Music ReFrame from Firefox Add-ons](https://addons.mozilla.org/addon/music-reframe/). It needs Firefox 153 or later.
 
 ### Chrome, Edge and Opera
 
-1. Open `chrome://extensions`, `edge://extensions` or `opera://extensions` and turn on "Developer mode".
-2. Choose "Load unpacked" and select the folder `dist`.
+The extension is not in the stores of these browsers, so you build it and load the folder. It needs Chrome 120, Edge 120,
+Opera 106 or a later version, and Node.js 26 for the build.
+
+1. In this folder, run `npm install` and then `npm run build`. The extension is then in the folder `dist`.
+2. Open `chrome://extensions`, `edge://extensions` or `opera://extensions` and turn on "Developer mode".
+3. Choose "Load unpacked" and select the folder `dist`.
 
 After a later build, press the reload button of Music ReFrame on that page and reload YouTube Music.
-
-### Firefox
-
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Choose "Load Temporary Add-on" and select the file `manifest.json` in the folder `dist-firefox`.
-
-After a later build, press "Reload" beside Music ReFrame on that page and reload YouTube Music. For a signed copy, raise
-`version` in `src/manifest.json` before you build, since Mozilla signs each version only once.
-
-Firefox removes the extension when it closes, because it keeps only extensions that Mozilla has signed. To keep it,
-[have your build signed](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) for your
-own use, with an `id` of your own in `tools/firefox-manifest.ts`.
 
 ### Sign in
 
@@ -106,6 +96,9 @@ deletes what it stored.
 
 - `npm ci` and `npm run build`, with Node.js 26 and npm 12 on Linux, give the files that the author sends to Mozilla for
   signing, so a reviewer there can compare them.
+- To try your own build in Firefox, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and select
+  the file `manifest.json` in the folder `dist-firefox`. It stands in for the installed extension until Firefox closes.
+  After a later build, press "Reload" beside Music ReFrame on that page and reload YouTube Music.
 - `npm run watch` builds again after each change.
 - `npm run check` runs the type check, the linter and the tests.
 
