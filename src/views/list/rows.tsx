@@ -111,7 +111,8 @@ export function Rows({ view, isLarge }: { view: ListView; isLarge: boolean }) {
         <div class="row-sizer" ref={sizer} />
         {built.map((row, offset) => (
           <Row
-            key={row.entry.entryId}
+            // The marks of a row are worked out for its song, so another song under the same id needs a row of its own.
+            key={`${row.entry.entryId} ${row.entry.song.videoId}`}
             row={row}
             index={begin + offset}
             top={(begin + offset) * rowHeight.value}

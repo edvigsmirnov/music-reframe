@@ -41,7 +41,7 @@ import {
   shelvesAnswer,
 } from "./discovery-answers.ts";
 import { type EditAction, editAnswer, refusalAnswer } from "./edit-answers.ts";
-import { type DemoEntry, type DemoMusic, type DemoPlaylist, type DemoSong, makeMusic } from "./music.ts";
+import { type DemoEntry, type DemoMusic, type DemoPlaylist, type DemoSong, makeMusic, toEntries } from "./music.ts";
 import { PretendPlayer } from "./pretend-player.ts";
 
 /** What happens to one request: it never arrives, nobody is signed in, or it is carried out and its answer never arrives. */
@@ -284,14 +284,17 @@ export class PretendYouTube implements PageLink {
     return stale.playlist;
   }
 
-  /** A liked song stands first in Liked Music; without the like it is gone from there. */
+  /**
+   * A liked song stands first in Liked Music; without the like it is gone from there. The row ids count from the top, so
+   * they pass on to other songs.
+   */
   #like(path: keyof typeof LIKES, { target }: RequestBody): object {
     if (!this.isSignedIn) throw new Error("likes need a sign-in");
     const song = this.#song((target as { videoId: string }).videoId);
     song.like = LIKES[path];
     const liked = this.#playlist("LM");
-    liked.entries = liked.entries.filter((entry) => entry.song !== song);
-    if (song.like === "LIKE") liked.entries.unshift({ id: `LIKED-${song.id}`, song });
+    const others = liked.entries.map((entry) => entry.song).filter((each) => each !== song);
+    liked.entries = toEntries(song.like === "LIKE" ? [song, ...others] : others);
     return {};
   }
 

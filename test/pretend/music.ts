@@ -126,6 +126,10 @@ function seededRandom(seed: number): () => number {
 const dayIn = (year: number, album: number) =>
   [year, 12 - ((album * 5) % 12), 1 + ((album * 7) % 20)].map((part) => String(part).padStart(2, "0")).join("-");
 
+/** As on YouTube Music, the ids of entries repeat from playlist to playlist. */
+export const toEntries = (songs: DemoSong[]): DemoEntry[] =>
+  songs.map((song, index) => ({ id: `ENTRY${index}`, song }));
+
 export function makeMusic(seed = 7): DemoMusic {
   const random = seededRandom(seed);
   const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
@@ -185,8 +189,6 @@ export function makeMusic(seed = 7): DemoMusic {
     }
     return drawn;
   };
-  // As on YouTube Music, the ids of entries repeat from playlist to playlist.
-  const toEntries = (chosen: DemoSong[]) => chosen.map((song, index) => ({ id: `ENTRY${index}`, song }));
 
   const own = OWN_PLAYLISTS.map(([title, count], index): DemoPlaylist => {
     const privacy = index % 9 === 4 ? "PUBLIC" : "PRIVATE";

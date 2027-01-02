@@ -66,7 +66,8 @@ function PlaylistRows({ id }: { id: string }) {
       <div class="small-row-sizer" ref={sizer} />
       {entries.slice(begin, end).map(({ entryId, song }, offset) => (
         <SongRow
-          key={entryId}
+          // The mark of the playing song is worked out for this song, so another one under the same id needs a row of its own.
+          key={`${entryId} ${song.videoId}`}
           song={song}
           own={isOwn ? { playlistId: id, entries: [{ entryId, song }] } : null}
           index={begin + offset}

@@ -215,7 +215,7 @@ export class Playlists {
     const changedIds = new Set(songs.map(({ videoId }) => videoId));
     const others = playlist.entries.filter(({ song }) => !changedIds.has(song.videoId));
     const liked = songs.toReversed().map((song): Entry => {
-      return { entryId: `liked-${song.videoId}`, song: { ...song, like: "like" } };
+      return { entryId: rowIdOf(song, 1), song: { ...song, like: "like" } };
     });
     const entries = isLiked ? [...liked, ...others] : others;
     const songCount = playlist.songCount && playlist.songCount + entries.length - playlist.entries.length;
@@ -236,7 +236,7 @@ export class Playlists {
     known.loading ??= this.#songs.read(id).then((stored) => {
       if (!stored || known.stored) return;
       const entries = stored.playlist.entries.map((entry) => ({ ...entry, song: withoutLike(entry.song) }));
-      const playlist = { ...stored.playlist, entries };
+      const playlist = { ...stored.playlist, entries: withLastingIds(entries, stored.playlist.isOwn) };
       known.stored = { ...stored, playlist };
       known.state.value = { playlist, isComplete: true, problem: null };
     });
@@ -259,18 +259,19 @@ export class Playlists {
     await this.#load(id, known);
     known.hasChanged = false;
     const { songs, ...head } = await this.#youtube.playlistStart(id);
+    const start = withLastingIds(songs.items, head.isOwn);
     const checkedAt = this.#now();
     const { stored } = known;
-    if (!isWhole && stored && isUnchangedLarge(stored, songs.items, head.songCount, checkedAt)) {
+    if (!isWhole && stored && isUnchangedLarge(stored, start, head.songCount, checkedAt)) {
       const playlist = { id, ...head, entries: stored.playlist.entries };
       return this.#keep(id, known, { playlist, checkedAt, readAt: stored.readAt });
     }
-    let entries = songs.items;
+    let entries = start;
     for (let { next } = songs; next; ) {
       // A stored copy stays on screen until the fresh one is complete; without one the songs show as they arrive.
       if (!stored) known.state.value = { playlist: { id, ...head, entries }, isComplete: false, problem: null };
       const page = await this.#youtube.moreSongs(next, entries.length);
-      entries = [...entries, ...page.items];
+      entries = withLastingIds([...entries, ...page.items], head.isOwn);
       next = page.next;
     }
     // The parts read before and after a change can miss a song or hold one twice.
@@ -299,6 +300,22 @@ export class Playlists {
     this.#listChanges.push(follow);
     this.#list.value = this.#list.value && follow(this.#list.value);
   }
+}
+
+const rowIdOf = ({ videoId }: Song, count: number) => `${videoId}#${count}`;
+
+/**
+ * Edits need YouTube's row ids, which stay with their songs in the user's own playlists. In others, such as Liked Music,
+ * YouTube counts the rows from the top, so an id passes on to another song; there the song and its count name the row.
+ */
+function withLastingIds(entries: Entry[], isOwn: boolean): Entry[] {
+  if (isOwn) return entries;
+  const counts = new Map<string, number>();
+  return entries.map(({ song }) => {
+    const count = (counts.get(song.videoId) ?? 0) + 1;
+    counts.set(song.videoId, count);
+    return { entryId: rowIdOf(song, count), song };
+  });
 }
 
 function isUnchangedLarge(stored: StoredPlaylist, start: Entry[], songCount: number | null, now: number): boolean {

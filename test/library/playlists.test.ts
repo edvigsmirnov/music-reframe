@@ -159,6 +159,44 @@ test("a playlist opened again after a minute shows what changed since", async ()
   );
 });
 
+for (const [what, path, place] of [
+  ["a song above them lost its like", "/like/removelike", 1],
+  ["another song got a like", "/like/like", null],
+] as const) {
+  test(`the rows of Liked Music keep their ids after ${what} on the normal page`, async () => {
+    const browser = new Browser();
+    const { music } = browser.youtube;
+    const made = browser.made("Liked Music");
+    const changed = place === null ? music.songs.find(({ like }) => like !== "LIKE") : made.entries[place]?.song;
+    assert.ok(changed, "the library has a song to change");
+    const rowsOfOthers = (playlists: Playlists) =>
+      playlists
+        .playlist(made.id)
+        .value.playlist?.entries.filter(({ song }) => song.videoId !== changed.id)
+        .map(({ entryId, song }) => [song.videoId, entryId]);
+    const playlists = browser.start();
+    await playlists.open(made.id);
+    const before = rowsOfOthers(playlists);
+    await browser.youtube.call("request", { path, body: { target: { videoId: changed.id } } });
+    await playlists.read(made.id);
+    assert.equal(shownIds(playlists, made.id)?.includes(changed.id), path === "/like/like");
+    assert.deepEqual(rowsOfOthers(playlists), before);
+  });
+}
+
+test("a song that stands twice in a playlist of someone else has two row ids", async () => {
+  const browser = new Browser();
+  const made = browser.made("Winter mix");
+  const [first] = made.entries;
+  assert.ok(first, "the playlist has a song");
+  made.entries.push({ id: "TWICE", song: first.song });
+  const playlists = browser.start();
+  await playlists.open(made.id);
+  const entries = playlists.playlist(made.id).value.playlist?.entries ?? [];
+  assert.equal(entries.length, made.entries.length);
+  assert.equal(new Set(entries.map(({ entryId }) => entryId)).size, made.entries.length);
+});
+
 test("without a stored copy the songs show as they arrive, with one they change once", async () => {
   const browser = new Browser();
   const made = browser.made("Night drive");
